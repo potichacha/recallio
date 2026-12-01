@@ -1,7 +1,8 @@
 import { ArrowClockwise, CaretRight } from '@phosphor-icons/react'
 import { useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { useCatalogSubjects, type Subject } from '../api/content'
+import { useProfile } from '../api/profile'
 import { useReviewStats } from '../api/stats'
 import { useSession } from '../auth/session'
 import { ErrorState } from '../components/states/ErrorState'
@@ -10,6 +11,8 @@ import { SUBJECT_CATEGORIES } from '../components/subjectCategories'
 import { card } from '../components/ui/card'
 import { DoorBanner } from '../components/ui/DoorBanner'
 import { heading } from '../components/ui/typography'
+import { SubjectPath } from '../learn/SubjectPath'
+import { loadSessionSettings } from '../review/sessionSettings'
 import { SubjectLogo } from './SubjectLogo'
 import { useIsAdmin } from './useIsAdmin'
 
@@ -68,13 +71,54 @@ function ReviewsOfTheDay() {
   )
 }
 
+/** Dans l'adresse, `?view=catalog` demande les sujets plutôt que le chemin, et `?subject=go` le chemin d'un sujet. */
+const VIEW = 'view'
+const CATALOG = 'catalog'
+const SUBJECT = 'subject'
+
 /**
- * Apprendre (ADR 0077), le point d'entrée de la porte : les révisions du jour, puis les sujets par catégorie, chacun
- * menant à son Tour, à son cours (qui est aussi son parcours, sa carte des compétences) et à ses cartes. Un sujet
- * s'ouvre s'il est publié, ou pour un admin qui relit un brouillon ; les autres sont annoncés en préparation
- * (ADR 0052). Les pages « Le Tour » et « Sujets » restent, et s'atteignent d'ici.
+ * Apprendre (ADR 0077), le point d'entrée de la porte. Qui suit un sujet doté d'un Tour y trouve son chemin : celui du
+ * sujet demandé par l'adresse, sinon de sa dernière session sur cet appareil, sinon du premier qu'il suit. Les autres,
+ * dont les visiteurs, y trouvent les sujets ; l'adresse `?view=catalog` les montre aussi à qui a un chemin.
  */
 export function LearnPage() {
+  const [params, setParams] = useSearchParams()
+  const signedIn = useSession().status === 'authenticated'
+  const profile = useProfile(signedIn)
+  const subjects = useCatalogSubjects()
+  const [stored] = useState(loadSessionSettings)
+
+  const asked = params.get(VIEW) === CATALOG
+  if (!signedIn || asked) return <LearnCatalog backToPath={signedIn && asked} />
+  // Sans le profil ou le catalogue, on ne sait pas s'il y a un chemin : les sujets, qui disent eux-mêmes leur erreur.
+  if (profile.isError || subjects.isError) return <LearnCatalog />
+  if (!profile.data || !subjects.data) return <LoadingState label="Chargement de ton chemin…" />
+
+  const followed = profile.data.followedSubjects
+  const choices = subjects.data.filter(
+    (subject) => subject.hasTour && followed.includes(subject.slug),
+  )
+  const wanted = params.get(SUBJECT) ?? stored.subject
+  const current = choices.find((choice) => choice.slug === wanted) ?? choices[0]
+  if (!current) return <LearnCatalog />
+  return (
+    <SubjectPath
+      subject={current}
+      choices={choices}
+      onChoose={(slug) => setParams(slug ? { [SUBJECT]: slug } : { [VIEW]: CATALOG })}
+    />
+  )
+}
+
+/**
+ * Les sujets de la porte « Apprendre » : les révisions du jour, puis les sujets par catégorie, chacun menant à son
+ * Tour, à son cours (qui est aussi son parcours, sa carte des compétences) et à ses cartes. Un sujet s'ouvre s'il est
+ * publié, ou pour un admin qui relit un brouillon ; les autres sont annoncés en préparation (ADR 0052). Les pages
+ * « Le Tour » et « Sujets » restent, et s'atteignent d'ici.
+ *
+ * @param backToPath vrai pour qui a quitté son chemin pour voir les sujets : un lien l'y ramène
+ */
+function LearnCatalog({ backToPath = false }: { backToPath?: boolean }) {
   const subjects = useCatalogSubjects()
   const admin = useIsAdmin()
   const [touched, setTouched] = useState<Subject>()
@@ -161,6 +205,11 @@ export function LearnPage() {
         )
       })}
       <nav aria-label="Aussi dans Apprendre" className="flex flex-col items-start">
+        {backToPath && (
+          <Link to="/learn" className={ACTION}>
+            Revenir à ton chemin
+          </Link>
+        )}
         <Link to="/tours" className={ACTION}>
           Tous les Tours, langage par langage
         </Link>

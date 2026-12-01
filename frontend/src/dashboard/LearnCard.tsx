@@ -2,6 +2,7 @@ import { ArrowRight } from '@phosphor-icons/react'
 import { Link } from 'react-router'
 import type { ThemeStats } from '../api/stats'
 import { useTour, useTourProgress } from '../api/tour'
+import { CardFan } from '../components/CardFan'
 import { LoadingState } from '../components/states/LoadingState'
 import { button } from '../components/ui/button'
 import { SegmentedProgress } from '../components/ui/SegmentedProgress'
@@ -60,53 +61,6 @@ function TourLearnCard(props: Props) {
   return <LearnCardView subject={subject} title={title} step={step} newcomer={newcomer} />
 }
 
-/** Le dessin de la carte : trois cartes en éventail sur un disque, qui dépassent en haut à droite. */
-function Illustration() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 150 150"
-      className="absolute -top-3.5 -right-4.5 size-[9.375rem] md:-top-7.5 md:-right-7.5 md:size-60"
-    >
-      <circle cx="90" cy="60" r="70" className="fill-hero-shade" />
-      <rect
-        x="52"
-        y="22"
-        width="56"
-        height="72"
-        rx="12"
-        transform="rotate(-14 80 58)"
-        className="fill-brand-line"
-      />
-      <rect
-        x="62"
-        y="24"
-        width="56"
-        height="72"
-        rx="12"
-        transform="rotate(-2 90 60)"
-        className="fill-white"
-      />
-      <rect
-        x="74"
-        y="28"
-        width="56"
-        height="72"
-        rx="12"
-        transform="rotate(11 102 64)"
-        className="fill-sun"
-      />
-      <path
-        d="M90 56h26M90 68h16"
-        strokeWidth="5"
-        strokeLinecap="round"
-        transform="rotate(11 102 64)"
-        className="fill-none stroke-on-sun"
-      />
-    </svg>
-  )
-}
-
 function LearnCardView({
   subject,
   title,
@@ -128,7 +82,8 @@ function LearnCardView({
       aria-labelledby="learn-title"
       className="relative flex flex-col gap-3.5 overflow-hidden rounded-3xl bg-hero px-5 pt-5.5 pb-5 text-on-hero shadow-hero md:gap-4.5 md:rounded-[2rem] md:p-7.5 xl:flex-[2_1_0%]"
     >
-      <Illustration />
+      {/* Le dessin dépasse du coin haut droit de la carte. */}
+      <CardFan className="absolute -top-3.5 -right-4.5 size-[9.375rem] md:-top-7.5 md:-right-7.5 md:size-60" />
       <div className="relative">
         <p className={`${eyebrow()} text-on-hero-muted`}>Apprendre · {title}</p>
         <h2

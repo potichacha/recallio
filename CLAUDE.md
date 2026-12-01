@@ -290,6 +290,33 @@ Les sujets s'ajoutent un par un, au rythme de la rédaction, indépendamment des
 | IA : machine learning, LLM & prompting | IA | à rédiger |
 | Programmer de zéro | Fondamentaux | ✅ rédigé en brouillon, en Java 25 (ADR 0039) : 23 notions, 115 cartes, un Tour de 23 pages ; à relire dans l'application avant de le publier |
 
+#### Ordre de travail du contenu (décidé le 2026-12-01)
+Le catalogue sert tous les profils (front, back, DevOps, cybersécurité, IA), pas le seul backend. L'ordre ci-dessous est un avis : les chiffres de la bêta (page « Bêta », tests utilisateurs) le corrigent.
+
+**Avant la bêta** : relire puis publier, dans cet ordre, « Programmer de zéro » (il ouvre le but « débuter »), Python, puis C++ s'il reste du temps. Relire aussi ce que tout testeur voit en premier en Java et en Go : les questions de l'essai sans compte, le premier chapitre du Tour, le test de niveau.
+
+La relecture d'un sujet déjà rédigé se fait par couches :
+1. le Tour en entier, dans l'application ;
+2. les notions de priorité 1 : la leçon, et quelques cartes par notion ;
+3. le reste par sondage, un échantillon par domaine ; un domaine qui montre plusieurs erreurs est relu en entier ;
+4. pendant la bêta, « Signaler une erreur » et les cartes les plus ratées de la page « Bêta ».
+
+**Après le déploiement**, une pull request de contenu par sujet :
+
+| Rang | Sujets | Remarque |
+|---|---|---|
+| 0 | Spring Boot, Quarkus (et C++, Python s'ils ne sont pas publiés) | déjà rédigés : il ne manque que la relecture |
+| 1, le socle commun | Algorithmes & structures de données ; SQL & PostgreSQL ; Réseau & web (HTTP, DNS, TLS, TCP) ; Sécurité des applications ; Git | demandés quel que soit le poste |
+| 2, une entrée par profil | JavaScript ; TypeScript ; React ; HTML & CSS (avec l'accessibilité) ; Docker ; Conception ; LLM & prompting | JavaScript et TypeScript partagent une image de bac à sable Node |
+| 3, pour approfondir | Angular ; un second sujet de cybersécurité ; Kubernetes, CI/CD, Linux, Cloud, Observabilité ; JPA & Hibernate, API REST, Kafka, Cache ; C#, Kotlin, Rust, C ; Machine learning | selon la demande |
+
+À décider avant le rang 1, chacun par un ADR :
+- les sujets sans code à exécuter (Réseau, Sécurité, Git, Conception) : une exception à « un exercice de code par chapitre » ;
+- les exercices SQL : un bac à sable PostgreSQL, ou un sujet d'abord sans exercice ;
+- les exercices d'algorithmes : en un ou en plusieurs langages ;
+- JavaScript et HTML & CSS n'existent pas encore dans le catalogue ; HTML & CSS n'a pas de catégorie évidente (Langages, ou une catégorie « Front ») ;
+- « Réseau & Linux » se sépare en deux sujets.
+
 ---
 
 ## 6. Règles métier
@@ -608,7 +635,7 @@ Le produit se raconte en trois portes : **Apprendre** (un chemin de leçons cour
 
 1. ✅ **Rico et les recettes** : Rico redessiné, en seize poses et une pose neutre (`Rico.tsx`, `ricoPoses.tsx`) ; les tokens des portes (« S'entraîner » reprend le bleu `info`, les tuiles d'une question en direct sont `live-a` à `live-d`) ; les recettes des maquettes dans `components/ui/` (carte en relief, surtitre et titres, pastille, segment, progression en segments, bandeau de porte). Rico ne bouge pas en boucle : la règle de l'ADR 0058 l'emporte sur la maquette.
 2. ✅ **La navigation et l'accueil** : Accueil, Apprendre (`/learn`), S'entraîner (`/practice`), Jouer (`/play`), dans une barre flottante, le profil sous l'avatar ; l'accueil à une carte dominante, avec les révisions du jour ; le menu latéral sur ordinateur. Chaque écran existant est rangé sous sa porte, sans changer d'adresse ; ce que l'accueil ne montre plus (l'anneau du jour, le calendrier, la progression par sujet, le compte à rebours) est sur `/progress`.
-3. **Le chemin** : les unités (les chapitres du référentiel) et leurs leçons (les notions), terminées, en cours, à débloquer ; l'écran des révisions du jour.
+3. **Le chemin** : les unités (les chapitres du référentiel) et leurs leçons (les notions), terminées, en cours, à débloquer ; l'écran des révisions du jour. ✅ Le chemin, sur la porte « Apprendre » : les chapitres du Tour en unités, la leçon en cours mise en avant, les autres unités repliées, les sujets à `/learn?view=catalog` (note du 2026-12-01 dans l'ADR 0077). L'écran des révisions du jour reste à faire.
 4. **La leçon** : les pages de la notion (le texte, le programme à exécuter, le « À toi »), puis ses questions ; le verdict en panneau, juste ou faux ; la fin de leçon. Sur ordinateur, deux colonnes.
 5. **La révision et l'exercice** dans le nouveau style : la carte, ses verdicts, l'exercice de code et ses tests.
 6. **La révision intensive** : plusieurs sujets, sans fin, corrigée par le serveur, « formuler d'abord », un bilan par notion ; rien dans FSRS (ADR 0078, qui prolonge l'ADR 0038). ✅ Le serveur : `GET /api/v1/me/drill/questions` (un tirage par graine, sans état), `POST /api/v1/me/drill/checks`, `GET /api/v1/me/drill/usage`, et un compteur par jour (`drill_activity`). L'écran reste à faire.

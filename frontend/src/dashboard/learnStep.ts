@@ -4,8 +4,8 @@ import { firstStepToDiscover, tourPath, tourSteps } from '../tour/tourSteps'
 
 /**
  * Ce que la carte « Apprendre » de l'accueil montre d'un sujet (ADR 0077) : le chapitre où l'on en est, ce qui y est
- * fait, et où mène « Continuer ». Le vrai compte des leçons arrive avec le chemin (étape 3 de la refonte) ; d'ici là,
- * une leçon est une notion du Tour, et un sujet sans Tour compte ses chapitres.
+ * fait, et où mène « Continuer ». Comme sur le chemin du sujet (`learn/learningPath.ts`), une leçon est une notion du
+ * Tour ; un sujet sans Tour compte ses chapitres.
  */
 export type LearnStep = {
   /** Où mène le bouton de la carte. */

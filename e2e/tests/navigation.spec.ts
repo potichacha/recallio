@@ -24,11 +24,12 @@ test.describe('Navigation (ADR 0077)', () => {
     await expect(destination('Accueil')).toHaveAttribute('aria-current', 'page')
     await expect(page.getByRole('link', { name: /^(Continuer|Commencer)$/ })).toBeVisible()
 
-    // Apprendre : les révisions du jour, puis les sujets. La session de révision reste sous cette porte.
+    // Apprendre : le chemin du sujet suivi, unité par unité, avec la leçon où l'on en est. La session de révision
+    // reste sous cette porte.
     await destination('Apprendre').click()
-    await expect(
-      page.getByRole('heading', { level: 1, name: 'Tes sujets, pas à pas' }),
-    ).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Ton chemin en Java' })).toBeVisible()
+    await expect(page.getByRole('list', { name: 'Les unités' })).toBeVisible()
+    await expect(page.getByRole('link', { name: /^Leçon en cours/ })).toBeVisible()
     await page.getByRole('link', { name: /^Révisions du jour/ }).click()
     await expect(page).toHaveURL(/\/review$/)
     await expect(destination('Apprendre')).toHaveAttribute('aria-current', 'page')

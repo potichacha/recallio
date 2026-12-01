@@ -24,7 +24,9 @@ const VISITOR_PAGES = [
 const MEMBER_PAGES = [
   '/',
   '/progress',
+  // Le chemin de Java, puis les sujets, que la porte ne montre plus d'emblée à qui a un chemin.
   '/learn',
+  '/learn?view=catalog',
   '/practice',
   '/profile',
   '/profile/subjects',

@@ -130,3 +130,23 @@ fera mieux les mains.
 - **Rien n'est mesuré** : on ne sait pas si trois portes valent mieux que cinq onglets. La page « Bêta » le dira, sur la
   nouvelle forme.
 - **Ce qui reste hors de la refonte** : le paiement, la correction par IA, les vies.
+
+## Note du 2026-12-01 : le chemin (étape 3)
+
+Le chemin est livré sur la porte « Apprendre » (`frontend/src/learn/`), sans changement du backend : il lit le sommaire
+du Tour et sa progression.
+
+- **Les unités sont les chapitres du Tour**, donc les notions qui ont des pages. La règle ci-dessus range aussi sur le
+  chemin les notions sans page, dont la leçon est le cours et ses questions : elles y entreront avec l'étape 4, qui
+  construit cette leçon. D'ici là, le cours du sujet les montre, à un lien du chemin.
+- **Une leçon à venir porte un cadenas, mais elle s'ouvre.** Le Tour se lit librement, sans compte (ADR 0037, 0065), et
+  qui connaît déjà une notion n'a pas à en être empêché. Le chemin met en avant la leçon suivante, il ne verrouille pas.
+- **Seule l'unité en cours montre ses leçons** ; les autres se déplient. Le Tour de Java a plus de cent leçons : tout
+  déplier ferait des milliers de pixels sur un téléphone (audit, élément 5).
+- **Qui a un chemin ouvre « Apprendre » dessus** : celui du sujet de l'adresse (`?subject=`), sinon de sa dernière
+  session, sinon du premier sujet suivi qui a un Tour. Les sujets restent à `/learn?view=catalog`, et sont toujours ce
+  que voit un visiteur : la page reste publique et dans le plan du site (ADR 0065).
+- **Écarts avec les planches** : l'anneau de la leçon en cours ne pulse pas et Rico ne bouge pas (ADR 0058) ; pas de
+  durée de leçon, que rien ne mesure ; pas de « Sauter » sur une unité, le test de niveau (ADR 0068) ne sautant pas une
+  unité précise : un lien y mène sous le chemin ; un exercice n'est jamais montré comme fait, la progression du Tour ne
+  le disant pas.

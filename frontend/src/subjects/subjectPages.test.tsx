@@ -131,9 +131,11 @@ describe('the pages that open on the subjects (ADR 0052)', () => {
     expect(reviews).toHaveTextContent('Les cartes à revoir aujourd’hui, pour ne rien oublier')
   })
 
+  // Qui suit un sujet doté d'un Tour ouvre « Apprendre » sur son chemin (SubjectPath.test.tsx) : les sujets restent
+  // à l'adresse `?view=catalog`.
   it('tells a signed-in user how many cards are due today', async () => {
     stubApi({ ...CATALOGUE, ...SIGNED_IN_API, '/api/v1/me/review-stats': { body: DUE_TODAY } })
-    renderAt('/learn', fakeSession({ status: 'authenticated', userName: 'Alice' }))
+    renderAt('/learn?view=catalog', fakeSession({ status: 'authenticated', userName: 'Alice' }))
 
     expect(
       await screen.findByRole('link', { name: 'Révisions du jour 5 cartes à revoir' }),
@@ -147,7 +149,7 @@ describe('the pages that open on the subjects (ADR 0052)', () => {
       '/api/v1/me': { body: { ...TEST_PROFILE, roles: ['admin'] } },
       '/api/v1/me/review-stats': { body: DUE_TODAY },
     })
-    renderAt('/learn', fakeSession({ status: 'authenticated', userName: 'Alice' }))
+    renderAt('/learn?view=catalog', fakeSession({ status: 'authenticated', userName: 'Alice' }))
 
     const languages = await screen.findByRole('region', { name: 'Langages' })
     expect(
