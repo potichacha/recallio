@@ -1,3 +1,4 @@
+import { Play } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { ApiError } from '../api/errors'
 import {
@@ -7,17 +8,21 @@ import {
   type QueuedCard,
   type ReviewResult,
 } from '../api/review'
+import { AnswerVerdict } from '../components/AnswerVerdict'
 import { Markdown } from '../components/Markdown'
 import { SourceFiles } from '../components/SourceFiles'
-import { CARD_FRAME } from './cardFrame'
+import { useFocusOnAppear } from '../components/useFocusOnAppear'
+import { CARD_ACTION, CARD_FRAME } from './cardFrame'
 import { CardHeader } from './CardHeader'
 import { ExerciseEditor } from './ExerciseEditor'
 import { ExerciseRunResult } from './ExerciseRunResult'
 import { button } from '../components/ui/button'
 
 /**
- * Un exercice de code (ADR 0029, 0030) : on modifie le code de départ dans l'éditeur, un onglet par fichier, on lance
- * les tests autant de fois qu'on veut, puis on rend son code. Les tests le jugent, et la solution apparaît avec la correction.
+ * Un exercice de code (ADR 0029, 0030) : on modifie le code de départ dans l'éditeur, un onglet par fichier, on
+ * l'essaie contre ses tests autant de fois qu'on veut, puis on le rend. Les tests le jugent, et la solution apparaît
+ * avec la correction. C'est la planche « Exercice » (ADR 0077) : le code dans un panneau sombre, les tests dans leur
+ * encart, « Essayer » et « Rendre » côte à côte.
  */
 export function ExerciseCard({
   card,
@@ -33,7 +38,9 @@ export function ExerciseCard({
   const record = useRecordReview()
   const result = record.data
   const correction = result?.correction
+  const passed = result?.rating === 'GOOD'
   const busy = run.isPending || record.isPending
+  const nextCard = useFocusOnAppear<HTMLButtonElement>(correction != null)
 
   const edit = (path: string, content: string) =>
     setFiles((current) => current.map((file) => (file.path === path ? { path, content } : file)))
@@ -58,50 +65,61 @@ export function ExerciseCard({
         tests={card.exercise?.tests ?? []}
         readOnly={correction !== undefined}
         onEdit={edit}
+        tone="code"
       />
 
-      {!correction && (
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => run.mutate({ cardId: card.cardId, files })}
-            className={button({ variant: 'secondary' })}
-          >
-            {run.isPending ? 'Exécution…' : 'Lancer les tests'}
-          </button>
-          <button type="button" disabled={busy} onClick={submit} className={button()}>
-            {record.isPending ? 'Correction…' : 'Rendre'}
-          </button>
-        </div>
-      )}
-
       {error && (
-        <p role="alert" className="text-sm text-danger">
+        <p role="alert" className="text-sm font-bold text-danger">
           {error instanceof ApiError ? error.message : 'L’exécution a échoué.'}
         </p>
       )}
 
       {!correction && run.data && <ExerciseRunResult run={run.data} />}
 
+      {!correction && (
+        <div className="mt-auto grid grid-cols-2 gap-3 pb-4 md:mt-0 md:flex md:pb-0">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => run.mutate({ cardId: card.cardId, files })}
+            className={`md:min-w-40 ${button({ variant: 'secondary', size: 'lg' })}`}
+          >
+            <Play weight="fill" aria-hidden className="size-4" />
+            {run.isPending ? 'Exécution…' : 'Essayer'}
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={submit}
+            className={`md:min-w-40 ${button({ size: 'lg' })}`}
+          >
+            {record.isPending ? 'Correction…' : 'Rendre'}
+          </button>
+        </div>
+      )}
+
       {correction && (
-        <div className="flex flex-col gap-3 border-t border-line pt-4">
-          <p role="status" className="text-lg font-black">
-            {result?.rating === 'GOOD'
-              ? 'Exercice réussi !'
-              : 'Pas encore : compare avec la solution.'}
-          </p>
+        <>
+          <div className={`rounded-2xl p-4.5 ${passed ? 'bg-success-soft' : 'bg-danger-soft'}`}>
+            <AnswerVerdict
+              correct={passed}
+              detail={passed ? undefined : 'Compare ton code avec la solution.'}
+            >
+              {passed ? 'Exercice réussi !' : 'Pas encore.'}
+            </AnswerVerdict>
+          </div>
           {correction.exerciseRun && <ExerciseRunResult run={correction.exerciseRun} />}
           <SourceFiles title="Solution" files={correction.solution} />
           <Markdown>{correction.explanation}</Markdown>
           <button
+            ref={nextCard}
             type="button"
             onClick={() => result && onReviewed(result)}
-            className={`self-start ${button()}`}
+            className={`mb-4 md:mb-0 ${CARD_ACTION} ${button({ variant: passed ? 'success' : 'primary', size: 'lg' })}`}
           >
             Carte suivante
           </button>
-        </div>
+        </>
       )}
     </article>
   )

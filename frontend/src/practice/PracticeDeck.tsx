@@ -197,7 +197,7 @@ function AnsweredCard({
 }
 
 /**
- * Un exercice de code : on lance ses tests autant de fois qu'on veut, sans rien rendre. Il compte juste si ses tests
+ * Un exercice de code : on l'essaie contre ses tests autant de fois qu'on veut, sans rien rendre. Il compte juste si ses tests
  * passaient à la dernière exécution.
  */
 function ExerciseTry({ card, onNext }: { card: PracticeCard; onNext: (outcome: Outcome) => void }) {
@@ -214,6 +214,7 @@ function ExerciseTry({ card, onNext }: { card: PracticeCard; onNext: (outcome: O
         tests={card.exercise?.tests ?? []}
         readOnly={false}
         onEdit={edit}
+        tone="code"
       />
       <div className="flex flex-wrap gap-2">
         <button
@@ -222,7 +223,7 @@ function ExerciseTry({ card, onNext }: { card: PracticeCard; onNext: (outcome: O
           onClick={() => run.mutate({ cardId: card.cardId, files })}
           className={SECONDARY}
         >
-          {run.isPending ? 'Exécution…' : 'Lancer les tests'}
+          {run.isPending ? 'Exécution…' : 'Essayer'}
         </button>
         <button
           type="button"

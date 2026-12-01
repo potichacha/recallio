@@ -203,3 +203,21 @@ de route.
   téléphone, où la planche n'a que la croix ; pas d'encart « À retenir », le texte d'une page étant un seul bloc de
   Markdown.
 - **Abandonné** : la leçon d'une notion sans page. Le chemin est fait des notions du Tour, qui ont toutes des pages.
+
+## Note du 2026-12-01 : la révision et l'exercice (étape 5)
+
+La carte de révision et ses verdicts avaient déjà été rapprochés des maquettes (note du 2026-11-24 dans l'ADR 0058) :
+cette étape porte sur l'exercice de code, d'après la planche `Exercice`, et sur la leçon d'avant une carte.
+
+- **L'exercice** : le code dans le panneau sombre des leçons, un onglet par fichier ; « Essayer » et « Rendre » côte à
+  côte, en bas de l'écran sur un téléphone. « Lancer les tests » devient « Essayer », en révision comme à
+  l'entraînement.
+- **« Les tests »**, dans un encart : combien passent, puis chaque test avec une icône pleine, verte ou rouge, et ce
+  qu'il attendait.
+- **Sa correction** : le verdict de Rico, comme pour une question, puis les tests, la solution et l'explication ;
+  « Carte suivante » reçoit le focus.
+- **La leçon d'avant une carte** : un panneau violet pâle, et « Passer à la carte » en bas de l'écran.
+- **Écarts avec la planche** : pas de pastille « + 60 XP », l'XP d'une carte n'étant connue qu'après la réponse ; pas de
+  marque « ici » dans le code, les tests ne donnant pas de ligne ; le nom du test tel qu'il est écrit dans le code, pas
+  une phrase ; pas de titre d'exercice, une carte n'en ayant pas ; l'en-tête reste celui de la session (la croix et
+  l'objectif du jour).

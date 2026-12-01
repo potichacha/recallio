@@ -99,6 +99,8 @@ const PAIRS: [string, string, number][] = [
     (background): [string, string, number] => ['ink', background, TEXT],
   ),
   ['ink-muted', 'brand-soft', TEXT],
+  // La leçon avant une carte (ADR 0077), sur son panneau violet pâle.
+  ['ink-soft', 'brand-soft', TEXT],
   ...BACKGROUNDS.map((background): [string, string, number] => [
     'line-strong',
     background,
