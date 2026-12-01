@@ -153,9 +153,11 @@ describe('ReviewPage', () => {
     expect(screen.getByRole('heading', { name: 'Connexion requise' })).toBeInTheDocument()
   })
 
+  // Qui suit un sujet ouvre la page sur ses révisions du jour (ReviewsOfTheDay.test.tsx) : les sujets restent à
+  // l'adresse `?view=catalog`.
   it('opens on the subjects, by category, the ones in preparation greyed out', async () => {
     stubApi(PROFILE)
-    renderAt('/review', signedIn())
+    renderAt('/review?view=catalog', signedIn())
 
     // Rust est en brouillon dans le catalogue des tests : il est annoncé, mais ne s'ouvre pas.
     const languages = await screen.findByRole('region', { name: 'Langages' })
@@ -197,7 +199,7 @@ describe('ReviewPage', () => {
       '/api/v1/me': FOLLOWING_JAVA_AND_GO,
       [QUEUE]: { body: queue([queuedCard({ subjectSlug: 'go', subjectTitle: 'Go' })]) },
     })
-    renderAt('/review', signedIn())
+    renderAt('/review?view=catalog', signedIn())
 
     await userEvent.click(await screen.findByRole('link', { name: 'Go' }))
     await userEvent.click(await screen.findByRole('radio', { name: '15 min' }))

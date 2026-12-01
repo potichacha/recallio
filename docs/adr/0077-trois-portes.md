@@ -150,3 +150,17 @@ du Tour et sa progression.
   durée de leçon, que rien ne mesure ; pas de « Sauter » sur une unité, le test de niveau (ADR 0068) ne sautant pas une
   unité précise : un lien y mène sous le chemin ; un exercice n'est jamais montré comme fait, la progression du Tour ne
   le disant pas.
+
+## Note du 2026-12-01 : les révisions du jour (étape 3)
+
+`/review` s'ouvre sur les révisions du jour pour qui suit au moins un sujet : le nombre de cartes à revoir, tous sujets
+confondus, puis chaque sujet suivi avec ses cartes dues et ses nouvelles cartes.
+
+- **Une session porte toujours sur un sujet** (ADR 0048), là où la planche n'a qu'un bouton pour tous. « Commencer »
+  lance la session du sujet qui a le plus de cartes à revoir, sinon le plus de nouvelles cartes, pour la durée de la
+  dernière session ; il nomme ce sujet quand on en suit plusieurs. Un sujet de la liste ouvre le choix de sa durée.
+- **Tous les sujets restent à `/review?view=catalog`** : on peut réviser un sujet qu'on ne suit pas encore, ce qui le
+  fait suivre. C'est aussi ce que voit qui n'en suit aucun.
+- **Écarts avec la planche** : pas de durée estimée (« environ 5 min »), que rien ne mesure ; pas de flèche de retour,
+  la navigation restant affichée ; le logo du sujet à la place de son monogramme. Le graphe des « jours qui viennent »
+  n'est pas fait : aucune route ne donne les cartes prévues par jour, il viendra avec elle.
