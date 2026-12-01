@@ -170,20 +170,33 @@ class AdminAccessCodeBatchesTest {
         plus.redeem(someone(), code);
         plus.redeem(someone(), code);
 
-        given().get(BATCHES + "?size=2")
+        // La base est partagée avec les autres tests : certains y créent des lots datés de l'heure réelle, parfois
+        // postérieure à l'horloge des tests. Ces deux lots n'ouvrent donc pas forcément la liste : on vérifie leur
+        // ordre entre eux, et ce que la liste dit de chacun.
+        String firstItem = "items.find { it.id == '%s' }".formatted(firstId);
+        String secondItem = "items.find { it.id == '%s' }".formatted(second);
+        List<String> listed = given().get(BATCHES + "?size=" + AdminAccessCodeBatchesResource.MAX_PAGE_SIZE)
                 .then()
                 .statusCode(200)
                 .body("page", is(0))
-                .body("size", is(2))
+                .body("size", is(AdminAccessCodeBatchesResource.MAX_PAGE_SIZE))
                 .body("totalItems", greaterThanOrEqualTo(2))
-                .body("items.id", contains(second, firstId))
-                .body("items[1].label", equalTo("Liste : partagé"))
-                .body("items[1].maxRedemptionsPerCode", is(5))
-                .body("items[1].codeCount", is(2))
-                .body("items[1].usedCodes", is(1))
-                .body("items[1].redemptions", is(2))
-                .body("items[0].usedCodes", is(0));
-        given().get(BATCHES + "?size=1&page=1").then().statusCode(200).body("items.id", contains(firstId));
+                .body(firstItem + ".label", equalTo("Liste : partagé"))
+                .body(firstItem + ".maxRedemptionsPerCode", is(5))
+                .body(firstItem + ".codeCount", is(2))
+                .body(firstItem + ".usedCodes", is(1))
+                .body(firstItem + ".redemptions", is(2))
+                .body(secondItem + ".usedCodes", is(0))
+                .extract()
+                .jsonPath()
+                .getList("items.id", String.class);
+        assertThat(listed).containsSubsequence(second, firstId);
+        // Les pages suivent le même ordre : la page d'un seul lot, au rang du premier lot, le rend.
+        given().get(BATCHES + "?size=1&page=" + listed.indexOf(firstId))
+                .then()
+                .statusCode(200)
+                .body("size", is(1))
+                .body("items.id", contains(firstId));
         given().get(BATCHES + "/" + firstId)
                 .then()
                 .statusCode(200)
