@@ -849,9 +849,12 @@ describe('ReviewPage', () => {
     const editor = await screen.findByRole('textbox', { name: 'Doublons.java' })
     await userEvent.clear(editor)
     await userEvent.type(editor, 'class Doublons {{}')
-    await userEvent.click(screen.getByRole('button', { name: 'Lancer les tests' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Essayer' }))
 
     expect(await screen.findByText('expected: <2> but was: <3>')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Résultat des tests' })).toHaveTextContent(
+      '0 passe sur 1',
+    )
     expect(screen.queryByRole('region', { name: 'Solution' })).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Rendre' }))

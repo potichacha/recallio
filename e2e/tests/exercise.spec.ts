@@ -62,7 +62,7 @@ test.describe('Exercice de code', () => {
       'false',
     )
 
-    await page.getByRole('button', { name: 'Lancer les tests' }).click()
+    await page.getByRole('button', { name: 'Essayer' }).click()
     const results = page.getByRole('region', { name: 'Résultat des tests' })
     await expect(results).toContainText('Des tests échouent.', { timeout: RUN_TIMEOUT })
 
