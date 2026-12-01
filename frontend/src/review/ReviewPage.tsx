@@ -2,15 +2,19 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useSubjects, type CardType } from '../api/content'
 import { useGroup } from '../api/groups'
+import { useProfile } from '../api/profile'
 import type { ReviewFilter } from '../api/review'
 import { CARD_TYPE_LABELS } from '../components/cardTypeLabels'
+import { LoadingState } from '../components/states/LoadingState'
 import { GalleryPage } from '../subjects/GalleryPage'
 import { ReviewSession } from './ReviewSession'
+import { ReviewsOfTheDay } from './ReviewsOfTheDay'
 import { SessionSetup } from './SessionSetup'
 import { SESSION_MINUTES, type SessionSettings } from './sessionSettings'
 
 /**
- * Page de révision. Sans sujet, elle s'ouvre sur les sujets, par catégorie (ADR 0052). On lance une session sur un sujet
+ * Page de révision. Sans sujet, elle s'ouvre sur les révisions du jour (ADR 0077), ou sur les sujets, par catégorie,
+ * pour qui n'en suit aucun (ADR 0052). On lance une session sur un sujet
  * à la fois, pour une durée choisie (ADR 0048) : un sujet (`?subject=go`) demande sa durée, même s'il n'est pas encore
  * suivi ; avec sa durée (`?subject=go&minutes=10`, le bouton « Continuer » de l'accueil), la session démarre aussitôt
  * (ADR 0050). Le `mode` d'un lien plus ancien est ignoré : le serveur corrige toutes les cartes (ADR 0063). Un groupe
@@ -77,6 +81,29 @@ function GroupSessionTitle({ groupId }: { groupId: string }) {
   return group.data ? `Réviser avec « ${group.data.name} »` : 'Réviser avec le groupe'
 }
 
+/**
+ * Sans sujet dans l'adresse : les révisions du jour de qui suit des sujets (ADR 0077). Tous les sujets, par catégorie,
+ * pour qui n'en suit aucun, ou à l'adresse `?view=catalog` : on peut réviser un sujet qu'on ne suit pas encore.
+ */
+function ReviewsHome() {
+  const [searchParams] = useSearchParams()
+  const profile = useProfile()
+  const asked = searchParams.get('view') === 'catalog'
+
+  if (!asked && profile.isPending) return <LoadingState label="Chargement de tes révisions…" />
+  if (!asked && profile.data && profile.data.followedSubjects.length > 0) {
+    return <ReviewsOfTheDay />
+  }
+  return (
+    <GalleryPage
+      title="Révisions"
+      intro="Choisis un sujet, puis la durée de ta session."
+      offers={(candidate) => candidate.cardCount > 0}
+      linkTo={(candidate) => `/review?subject=${encodeURIComponent(candidate.slug)}`}
+    />
+  )
+}
+
 /** Le lancement d'une session, puis la session, puis, au bilan, une autre session ou d'autres réglages. */
 function SubjectSession({ subject, ready }: { subject?: string; ready?: SessionSettings }) {
   const subjects = useSubjects()
@@ -88,12 +115,7 @@ function SubjectSession({ subject, ready }: { subject?: string; ready?: SessionS
     return subject ? (
       <SessionSetup subject={subject} onStart={(settings) => setSession({ settings, run: 0 })} />
     ) : (
-      <GalleryPage
-        title="Révisions"
-        intro="Choisis un sujet, puis la durée de ta session."
-        offers={(candidate) => candidate.cardCount > 0}
-        linkTo={(candidate) => `/review?subject=${encodeURIComponent(candidate.slug)}`}
-      />
+      <ReviewsHome />
     )
   }
 

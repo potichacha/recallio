@@ -32,7 +32,9 @@ const MEMBER_PAGES = [
   '/profile/subjects',
   '/profile/settings',
   '/profile/data',
+  // Les révisions du jour, puis les sujets, que la page ne montre plus d'emblée à qui en suit.
   '/review',
+  '/review?view=catalog',
   '/review?subject=java',
   '/subjects/java/course',
   '/subjects/java/mistakes',
