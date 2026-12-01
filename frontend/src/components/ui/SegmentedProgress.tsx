@@ -12,20 +12,29 @@ const TONES = {
  * @param filled le nombre de segments remplis, borné entre zéro et `total`
  * @param label le nom de l'image pour un lecteur d'écran, obligatoire
  * @param tone `hero` quand elle est posée sur la carte dominante de l'accueil
+ * @param current le rang, à partir de zéro, du segment où l'on en est dans une leçon : il prend la couleur de la
+ *     marque, et ceux qui sont faits passent au vert, comme sur les maquettes
  */
 export function SegmentedProgress({
   total,
   filled,
   label,
   tone = 'default',
+  current,
 }: {
   total: number
   filled: number
   label: string
   tone?: keyof typeof TONES
+  current?: number
 }) {
   const done = Math.min(Math.max(filled, 0), total)
   const colors = TONES[tone]
+  const colorOf = (index: number) => {
+    if (current === undefined) return index < done ? colors.filled : colors.empty
+    if (index < done) return 'bg-success'
+    return index === current ? colors.filled : colors.empty
+  }
   return (
     <div
       role="img"
@@ -34,10 +43,7 @@ export function SegmentedProgress({
       style={{ gridTemplateColumns: `repeat(${total}, minmax(0, 1fr))` }}
     >
       {Array.from({ length: total }, (_, index) => (
-        <span
-          key={index}
-          className={`h-3 rounded-full ${index < done ? colors.filled : colors.empty}`}
-        />
+        <span key={index} className={`h-3 rounded-full ${colorOf(index)}`} />
       ))}
     </div>
   )

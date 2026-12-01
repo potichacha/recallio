@@ -1,6 +1,4 @@
-import { X } from '@phosphor-icons/react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
 import { useCheckPracticeAnswer } from '../api/practice'
 import { useCheckTourNotion, useTourCheckpoint, type TourQuestion } from '../api/tour'
 import { CARD_TYPE_LABELS } from '../components/cardTypeLabels'
@@ -16,10 +14,10 @@ import { Markdown } from '../components/Markdown'
 import { ErrorState } from '../components/states/ErrorState'
 import { LoadingState } from '../components/states/LoadingState'
 import { button } from '../components/ui/button'
-import { SegmentedProgress } from '../components/ui/SegmentedProgress'
 import { eyebrow } from '../components/ui/typography'
 import { VerdictPanel } from '../review/VerdictPanel'
 import { LessonEnd } from './LessonEnd'
+import { LessonHeader } from './LessonHeader'
 import { learningPathOf } from './tourSteps'
 
 type Props = {
@@ -121,20 +119,13 @@ function Questions({
 
   return (
     <section className="flex min-h-[calc(100dvh-1rem)] flex-col gap-4 md:min-h-0">
-      <header className="flex items-center gap-3">
-        <Link
-          to={learningPathOf(subject)}
-          aria-label="Quitter la leçon"
-          className="-ml-2.5 flex size-11 shrink-0 items-center justify-center rounded-full text-ink-soft hover:bg-surface-muted"
-        >
-          <X weight="bold" aria-hidden className="size-6" />
-        </Link>
-        <SegmentedProgress
-          total={questions.length}
-          filled={Object.keys(corrections).length}
-          label={position}
-        />
-      </header>
+      <LessonHeader
+        quitTo={learningPathOf(subject)}
+        position={position}
+        total={questions.length}
+        done={Object.keys(corrections).length}
+        current={step}
+      />
       <h1 className={`${eyebrow()} text-brand-strong`}>{title}</h1>
       <form onSubmit={submit} className="flex flex-1 flex-col gap-4">
         <GradedQuestion

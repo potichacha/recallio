@@ -127,6 +127,15 @@ const PAIRS: [string, string, number][] = [
   ...['ink', 'muted', 'keyword', 'string', 'number', 'title', 'comment', 'error'].map(
     (role): [string, string, number] => [`code-${role}`, 'code', TEXT],
   ),
+  // La barre d'un programme (ADR 0077) : ses onglets, le trait de l'onglet ouvert, et le focus qu'on y pose.
+  ['code-ink', 'code-bar', TEXT],
+  ['code-muted', 'code-bar', TEXT],
+  ['sun', 'code-bar', GRAPHIC],
+  // L'« À toi » d'une page du Tour, sur son panneau jaune pâle : son verdict et ses messages.
+  ['success', 'sun-soft', TEXT],
+  ['danger', 'sun-soft', TEXT],
+  ['ink-muted', 'sun-soft', TEXT],
+  ['brand', 'sun-soft', GRAPHIC],
 ]
 
 /** Les tokens `--color-nom: #rrggbb;` d'un bloc de la feuille de style. */

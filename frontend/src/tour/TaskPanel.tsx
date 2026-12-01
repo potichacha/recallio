@@ -1,3 +1,4 @@
+import { ArrowCircleRight } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { useLocation } from 'react-router'
 import { ApiError } from '../api/errors'
@@ -6,11 +7,14 @@ import { useSession } from '../auth/session'
 import { Markdown } from '../components/Markdown'
 import { ExerciseEditor } from '../review/ExerciseEditor'
 import { ProgramOutput } from './ProgramOutput'
+import { ResetButton } from './ResetButton'
 import { button } from '../components/ui/button'
+import { eyebrow } from '../components/ui/typography'
 
 /**
  * L'« À toi » d'une page du Tour (ADR 0037) : une consigne et un code de départ à modifier. « Vérifier mon programme »
- * l'exécute sur le serveur, qui compare sa sortie à celle attendue sans la dévoiler. Rien n'est enregistré.
+ * l'exécute sur le serveur, qui compare sa sortie à celle attendue sans la dévoiler. Rien n'est enregistré. C'est le
+ * panneau jaune pâle des maquettes (ADR 0077).
  */
 export function TaskPanel({
   subject,
@@ -43,12 +47,17 @@ export function TaskPanel({
   return (
     <section
       aria-labelledby={headingId}
-      className="flex flex-col gap-3 rounded-xl border border-brand-line bg-surface p-5 shadow-sm"
+      className="flex flex-col gap-3 rounded-2xl bg-sun-soft p-4.5 shadow-tile-play"
     >
-      <h2 id={headingId} className="text-lg font-semibold">
-        À toi
-      </h2>
-      <Markdown>{task.instructions}</Markdown>
+      <div className="flex items-start gap-2.5">
+        <ArrowCircleRight weight="fill" aria-hidden className="size-6 shrink-0 text-ink" />
+        <div className="min-w-0">
+          <h2 id={headingId} className={eyebrow()}>
+            À toi
+          </h2>
+          <Markdown>{task.instructions}</Markdown>
+        </div>
+      </div>
       <ExerciseEditor
         key={version}
         label="Fichiers de l’« À toi »"
@@ -56,36 +65,29 @@ export function TaskPanel({
         tests={[]}
         readOnly={false}
         onEdit={edit}
+        tone="code"
+        actions={<ResetButton onClick={reset} />}
       />
-      <div className="flex flex-wrap gap-2">
-        {session.status === 'authenticated' ? (
-          <button
-            type="button"
-            disabled={check.isPending}
-            onClick={() => check.mutate({ page, files: edited })}
-            className={button()}
-          >
-            {check.isPending ? 'Vérification…' : 'Vérifier mon programme'}
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => session.login(location.pathname + location.search)}
-            className={button()}
-          >
-            Se connecter pour vérifier
-          </button>
-        )}
+      {session.status === 'authenticated' ? (
         <button
           type="button"
-          onClick={reset}
-          className="rounded-lg border border-line px-4 py-2 font-medium text-ink-soft hover:bg-surface-muted"
+          disabled={check.isPending}
+          onClick={() => check.mutate({ page, files: edited })}
+          className={`w-full md:w-auto md:self-start ${button()}`}
         >
-          Réinitialiser
+          {check.isPending ? 'Vérification…' : 'Vérifier mon programme'}
         </button>
-      </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => session.login(location.pathname + location.search)}
+          className={`w-full md:w-auto md:self-start ${button()}`}
+        >
+          Se connecter pour vérifier
+        </button>
+      )}
       {check.error && (
-        <p role="alert" className="text-sm text-danger">
+        <p role="alert" className="text-sm font-bold text-danger">
           {check.error instanceof ApiError ? check.error.message : 'La vérification a échoué.'}
         </p>
       )}
@@ -93,7 +95,7 @@ export function TaskPanel({
         <>
           <p
             role="status"
-            className={`font-medium ${check.data.passed ? 'text-success' : 'text-danger'}`}
+            className={`font-bold ${check.data.passed ? 'text-success' : 'text-danger'}`}
           >
             {check.data.passed
               ? 'Bravo : c’est la sortie attendue !'

@@ -33,6 +33,24 @@ describe('the segmented progress (ADR 0077)', () => {
     expect(filledSegments().filter(Boolean)).toHaveLength(expected)
   })
 
+  it('shows the step of a lesson in the brand colour, after the green ones that are done', () => {
+    render(<SegmentedProgress total={4} filled={1} current={1} label="Page 2 sur 4" />)
+
+    const [done, current, next, last] = Array.from(screen.getByRole('img').children)
+    expect(done).toHaveClass('bg-success')
+    expect(current).toHaveClass('bg-brand')
+    expect(next).toHaveClass('bg-surface-sunken')
+    expect(last).toHaveClass('bg-surface-sunken')
+  })
+
+  it('turns the current step green once it is done', () => {
+    render(<SegmentedProgress total={2} filled={1} current={0} label="Question 1 sur 2" />)
+
+    const [done, next] = Array.from(screen.getByRole('img').children)
+    expect(done).toHaveClass('bg-success')
+    expect(next).toHaveClass('bg-surface-sunken')
+  })
+
   it('takes the colours of the dominant card of the home', () => {
     render(<SegmentedProgress total={2} filled={1} label="Leçons faites : 1 sur 2" tone="hero" />)
 
