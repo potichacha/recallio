@@ -3,7 +3,9 @@ import { useCheckPracticeAnswer, usePractice, type PracticeCard } from '../api/p
 import { CARD_TYPE_LABELS } from '../components/cardTypeLabels'
 import { GradedQuestion } from '../components/GradedQuestion'
 import { emptyDraft, isDraftComplete, toGradedAnswer } from '../components/gradedAnswers'
+import { Rico } from '../components/Rico'
 import { button } from '../components/ui/button'
+import { eyebrow } from '../components/ui/typography'
 
 /** Le nombre de questions sous le cours d'une page : de quoi se tester, pas une séance. */
 const QUESTIONS = 2
@@ -24,10 +26,16 @@ export function TestYourself({ subject, notion }: { subject: string; notion: str
   if (questions.length === 0) return null
 
   return (
-    <section aria-labelledby={`test-${notion}`} className="flex flex-col gap-3">
-      <h2 id={`test-${notion}`} className="text-lg font-semibold">
-        Teste-toi
-      </h2>
+    <section
+      aria-labelledby={`test-${notion}`}
+      className="flex flex-col gap-3 rounded-2xl bg-brand-soft p-4.5"
+    >
+      <div className="flex items-center gap-2.5">
+        <Rico pose="thinking" size={56} decorative />
+        <h2 id={`test-${notion}`} className={`${eyebrow()} text-brand-strong`}>
+          Teste-toi
+        </h2>
+      </div>
       {questions.map((card) => (
         <Question key={card.cardId} subject={subject} notion={notion} card={card} />
       ))}

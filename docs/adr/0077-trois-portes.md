@@ -183,3 +183,23 @@ Sur la dernière page d'une notion du Tour, « Passer aux questions » ouvre les
   longues ; pas d'indice au-dessus de la question.
 - **Reste pour l'étape 4** : les pages de la leçon dans le nouveau style (la croix, la progression en segments,
   « Continuer »), les deux colonnes sur ordinateur, et la leçon d'une notion sans page.
+
+## Note du 2026-12-01 : les pages d'une leçon (étape 4)
+
+Les pages d'une notion du Tour prennent le style des planches `LeconCode` et `LeconBureau`, sans changer d'adresse ni
+de route.
+
+- **L'en-tête de la leçon**, le même sur ses pages et sur ses questions : la croix qui la quitte, et une progression en
+  segments, verte pour ce qui est fait, à la couleur de la marque là où l'on en est. Elle compte les pages de la leçon,
+  plus celles de tout le Tour. La croix ramène au chemin ; un visiteur, qui n'en a pas, retourne au sommaire du Tour.
+- **Sans la navigation sur téléphone**, comme une session de révision ; sur ordinateur, le menu latéral reste.
+- **Le programme** est un panneau sombre : le nom du fichier, « Réinitialiser » et « Exécuter » en jaune dans sa barre.
+  **L'« À toi »** est un panneau jaune pâle, **« Teste-toi »** un panneau violet pâle, avec Rico.
+- **Le bas de la page** : « Précédent », puis « Continuer » dans la leçon. À la dernière page, les questions sont
+  l'action principale ; « Leçon suivante » reste là pour qui veut seulement lire, un visiteur d'abord.
+- **Deux colonnes sur ordinateur** : le cours à gauche, le code à droite, un peu plus large, qui reste en vue.
+- **Écarts avec les planches** : la sortie du programme est sous le panneau, pas dedans, et sans sa durée, que le
+  serveur ne donne pas ; pas de série dans l'en-tête, le bandeau de la page la montre déjà ; « Précédent » aussi sur
+  téléphone, où la planche n'a que la croix ; pas d'encart « À retenir », le texte d'une page étant un seul bloc de
+  Markdown.
+- **Abandonné** : la leçon d'une notion sans page. Le chemin est fait des notions du Tour, qui ont toutes des pages.

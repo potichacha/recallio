@@ -1,3 +1,4 @@
+import { ArrowLeft, ArrowRight } from '@phosphor-icons/react'
 import { ErrorState } from '../components/states/ErrorState'
 import { LoadingState } from '../components/states/LoadingState'
 import { useEffect } from 'react'
@@ -10,11 +11,13 @@ import { useLayoutMode } from '../components/layoutMode'
 import { ReportButton } from '../components/ReportButton'
 import { practicePath } from '../practice/practicePath'
 import { ChapterExercises } from './ChapterExercises'
+import { LessonHeader } from './LessonHeader'
 import { LessonQuestions } from './LessonQuestions'
 import { Playground } from './Playground'
 import { TaskPanel } from './TaskPanel'
 import { TestYourself } from './TestYourself'
 import {
+  learningPathOf,
   neighbours,
   QUESTIONS_STEP,
   questionsPath,
@@ -23,6 +26,7 @@ import {
   type TourStep,
 } from './tourSteps'
 import { button } from '../components/ui/button'
+import { eyebrow, heading } from '../components/ui/typography'
 
 /**
  * Une page du Tour (ADR 0037) : son texte, puis son programme à modifier et à exécuter, puis les pages voisines. Le
@@ -36,9 +40,10 @@ export function TourNotionPage() {
   const outline = useTour(slug)
   const pages = useTourNotion(slug, notion)
   const session = useSession()
-  // Les questions de la leçon (ADR 0077) : une à la fois, sans la navigation, comme une session de révision.
+  // Les questions de la leçon (ADR 0077), une à la fois, prennent la place de ses pages.
   const inQuestions = params.get('step') === QUESTIONS_STEP && session.status === 'authenticated'
-  useLayoutMode({ wide: !inQuestions, focus: inQuestions })
+  // Une leçon se lit et se valide sans la navigation, comme une session de révision ; ses pages prennent la largeur.
+  useLayoutMode({ wide: !inQuestions, focus: true })
   const pageExists = pages.data !== undefined && pageNumber <= pages.data.pages.length
   // Répondre aux questions n'ouvre pas une page : « Reprendre le Tour » garde la dernière page lue.
   useRememberPage(
@@ -95,35 +100,40 @@ export function TourNotionPage() {
   }
 
   const steps = outline.data ? tourSteps(outline.data) : []
-  const { index, previous, next } = neighbours(steps, { notion, page: pageNumber })
-  const lastPage = pageNumber === pages.data.pages.length
+  const around = neighbours(steps, { notion, page: pageNumber })
+  const pageCount = pages.data.pages.length
+  const lastPage = pageNumber === pageCount
+  // Dans la leçon, les pages voisines se connaissent sans le sommaire ; au-delà, c'est lui qui dit la leçon d'à côté.
+  const previous = pageNumber > 1 ? { notion, page: pageNumber - 1 } : around.previous
+  const next = lastPage ? around.next : { notion, page: pageNumber + 1 }
   const chapter = outline.data?.domains
     .flatMap((domain) => domain.chapters)
     .find((candidate) => candidate.notions.some((entry) => entry.slug === notion))
   // Les exercices d'un chapitre viennent après sa dernière page.
   const endsChapter = lastPage && chapter?.notions.at(-1)?.slug === notion
+  const authenticated = session.status === 'authenticated'
 
   return (
-    <article className="flex flex-col gap-5">
-      <nav aria-label="Fil d’Ariane" className="text-sm text-ink-muted">
-        {/* Dans une phrase, un lien se reconnaît à son soulignement, pas à sa seule couleur (WCAG 1.4.1). */}
-        <Link to={tourLink} className="text-brand underline">
-          Le Tour{outline.data ? ` de ${outline.data.subjectTitle}` : ''}
-        </Link>
-        {' › '}
-        {pages.data.chapterTitle}
-      </nav>
-      <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-bold">{page.title}</h1>
-        {index >= 0 && (
-          <p className="text-sm text-ink-muted">
-            Page {index + 1} sur {steps.length}
-          </p>
-        )}
-      </header>
+    <article className="flex flex-col gap-4 pb-5 md:gap-5 md:pb-0">
+      {/* Qui a un compte vient du chemin et y retourne ; un visiteur lit le Tour depuis son sommaire. */}
+      <LessonHeader
+        quitTo={authenticated ? learningPathOf(slug) : tourLink}
+        position={`Page ${pageNumber} sur ${pageCount}`}
+        total={pageCount}
+        done={pageNumber - 1}
+        current={pageNumber - 1}
+        written
+      />
+      <div>
+        <p className={`${eyebrow()} text-brand-strong`}>
+          {outline.data ? `${outline.data.subjectTitle} · ` : ''}
+          {pages.data.chapterTitle}
+        </p>
+        <h1 className={`mt-1.5 ${heading()} md:text-[2.5rem]`}>{page.title}</h1>
+      </div>
       {/* L'ordre du document est celui d'un téléphone, du clavier et d'un lecteur d'écran : le cours, le programme
           qu'il annonce, puis les questions. Sur un écran large, le programme occupe la colonne de droite. */}
-      <div className="grid gap-6 xl:grid-cols-2 xl:items-start">
+      <div className="grid gap-5 xl:grid-cols-[1fr_1.2fr] xl:items-start xl:gap-7">
         <div className="min-w-0">
           <Markdown>{page.text}</Markdown>
         </div>
@@ -141,34 +151,50 @@ export function TourNotionPage() {
           )}
         </div>
         <div className="flex min-w-0 flex-col gap-5 xl:col-start-1">
-          {session.status === 'authenticated' && lastPage && (
+          {authenticated && lastPage && (
             <TestYourself key={notion} subject={slug} notion={notion} />
-          )}
-          <Link
-            to={practicePath(slug, notion, { from: 'tour' })}
-            className="self-start text-sm font-medium text-brand-strong hover:underline"
-          >
-            S’entraîner sur cette notion
-          </Link>
-          {session.status === 'authenticated' && (
-            <ReportButton
-              key={`report-${notion}/${pageNumber}`}
-              target={{ subject: slug, notion, page: pageNumber }}
-            />
           )}
           {lastPage && <Validation subject={slug} notion={notion} />}
           {chapter && endsChapter && chapter.exercises.length > 0 && (
             <ChapterExercises subject={slug} title={chapter.title} exercises={chapter.exercises} />
           )}
+          <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm font-bold">
+            <li>
+              <Link
+                to={practicePath(slug, notion, { from: 'tour' })}
+                className="text-brand-strong underline"
+              >
+                S’entraîner sur cette notion
+              </Link>
+            </li>
+            <li>
+              <Link to={tourLink} className="text-brand-strong underline">
+                Sommaire du Tour
+              </Link>
+            </li>
+          </ul>
+          {authenticated && (
+            <ReportButton
+              key={`report-${notion}/${pageNumber}`}
+              target={{ subject: slug, notion, page: pageNumber }}
+            />
+          )}
         </div>
       </div>
-      {/* Sans le sommaire, on ne sait pas s'il y a une page suivante : rien plutôt qu'un « Retour au sommaire » faux. */}
-      {outline.data && (
-        <TourNavigation subject={slug} previous={previous} next={next} tourLink={tourLink} />
-      )}
+      <LessonNavigation
+        subject={slug}
+        previous={previous}
+        next={next}
+        lastPage={lastPage}
+        // Sans le sommaire, on ne sait pas s'il y a une leçon suivante : rien plutôt qu'un « Retour au sommaire » faux.
+        tourLink={outline.data ? tourLink : undefined}
+      />
     </article>
   )
 }
+
+/** La porte des questions : un encart à plat, lisible aussi sur le fond blanc d'une leçon sur téléphone. */
+const GATE = 'flex flex-col items-start gap-3 rounded-2xl bg-surface-muted p-4.5'
 
 /** Note la page ouverte par un utilisateur connecté : le sommaire lui proposera d'y reprendre (ADR 0037). */
 function useRememberPage(subject: string, notion: string, page: number, enabled: boolean) {
@@ -187,14 +213,11 @@ function Validation({ subject, notion }: { subject: string; notion: string }) {
   }
   if (session.status !== 'anonymous') return null
   return (
-    <section
-      aria-labelledby="lesson-gate"
-      className="flex flex-col items-start gap-3 rounded-xl bg-surface p-5 shadow-sm"
-    >
-      <h2 id="lesson-gate" className="text-lg font-semibold">
+    <section aria-labelledby="lesson-gate" className={GATE}>
+      <h2 id="lesson-gate" className={heading({ size: 'md' })}>
         Valider la leçon
       </h2>
-      <p className="text-sm text-ink-muted">
+      <p className="text-sm font-bold text-ink-muted">
         Connecte-toi pour répondre aux questions et suivre ta progression dans le Tour.
       </p>
       <button
@@ -225,16 +248,13 @@ function LessonGate({ subject, notion }: { subject: string; notion: string }) {
   if (!checkpoint.data) return null
   const count = checkpoint.data.questions.length
   return (
-    <section
-      aria-labelledby="lesson-gate"
-      className="flex flex-col items-start gap-3 rounded-xl bg-surface p-5 shadow-sm"
-    >
-      <h2 id="lesson-gate" className="text-lg font-semibold">
+    <section aria-labelledby="lesson-gate" className={GATE}>
+      <h2 id="lesson-gate" className={heading({ size: 'md' })}>
         Valider la leçon
       </h2>
       {checkpoint.data.validated ? (
         <>
-          <p role="status" className="font-medium text-success">
+          <p role="status" className="font-black text-success-strong">
             Leçon validée !
           </p>
           <Link to={questionsPath(subject, notion)} className={button({ variant: 'secondary' })}>
@@ -243,11 +263,14 @@ function LessonGate({ subject, notion }: { subject: string; notion: string }) {
         </>
       ) : (
         <>
-          <p className="text-sm text-ink-muted">
+          <p className="text-sm font-bold text-ink-muted">
             {count} question{count > 1 ? 's' : ''}, une à la fois. Réponds juste à toutes pour
             valider la leçon : elles ne comptent pas dans tes révisions.
           </p>
-          <Link to={questionsPath(subject, notion)} className={button()}>
+          <Link
+            to={questionsPath(subject, notion)}
+            className={`w-full md:w-auto ${button({ size: 'lg' })}`}
+          >
             Passer aux questions
           </Link>
         </>
@@ -256,39 +279,54 @@ function LessonGate({ subject, notion }: { subject: string; notion: string }) {
   )
 }
 
-function TourNavigation({
+/**
+ * Le bas d'une page de leçon (ADR 0077) : revenir d'une page, et la suite. Dans la leçon, « Continuer » ; à sa
+ * dernière page, les questions sont l'action principale, et la leçon suivante reste ouverte à qui veut seulement lire.
+ */
+function LessonNavigation({
   subject,
   previous,
   next,
+  lastPage,
   tourLink,
 }: {
   subject: string
   previous: TourStep | undefined
   next: TourStep | undefined
-  tourLink: string
+  lastPage: boolean
+  tourLink: string | undefined
 }) {
   return (
     <nav
-      aria-label="Pages du Tour"
-      className="flex items-center justify-between gap-3 border-t border-line pt-4"
+      aria-label="Suite de la leçon"
+      className="flex items-center justify-end gap-3 md:border-t-2 md:border-line md:pt-5"
     >
-      {previous ? (
+      {previous && (
         <Link
           to={tourPath(subject, previous)}
-          aria-label="Page précédente"
-          className="rounded-lg border border-line px-4 py-2 font-medium text-ink-soft hover:bg-surface-muted"
+          className={`mr-auto ${button({ variant: 'ghost' })}`}
         >
-          ← Précédente
+          <ArrowLeft weight="bold" aria-hidden className="size-5" />
+          Précédent
         </Link>
-      ) : (
-        <span />
       )}
-      {next ? (
-        <Link to={tourPath(subject, next)} aria-label="Page suivante" className={button()}>
-          Suivante →
+      {next && !lastPage && (
+        <Link
+          to={tourPath(subject, next)}
+          className={`flex-1 md:min-w-56 md:flex-none ${button({ size: 'lg' })}`}
+        >
+          Continuer
+          <ArrowRight weight="bold" aria-hidden className="size-5" />
         </Link>
-      ) : (
-        <Link to={tourLink} className="font-medium text-brand-strong hover:underline">
+      )}
+      {next && lastPage && (
+        <Link to={tourPath(subject, next)} className={button({ variant: 'secondary' })}>
+          Leçon suivante
+          <ArrowRight weight="bold" aria-hidden className="size-5" />
+        </Link>
+      )}
+      {!next && tourLink && (
+        <Link to={tourLink} className={button({ variant: 'secondary' })}>
           Retour au sommaire
         </Link>
       )}

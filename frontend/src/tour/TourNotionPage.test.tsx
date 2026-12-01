@@ -55,7 +55,9 @@ describe('TourNotionPage', () => {
 
     expect(await screen.findByRole('heading', { name: 'Le premier programme' })).toBeInTheDocument()
     expect(screen.getByText('Le premier programme', { selector: 'strong' })).toBeInTheDocument()
-    expect(await screen.findByText('Page 1 sur 4')).toBeInTheDocument()
+    expect(await screen.findByText('Go · Premiers pas')).toBeInTheDocument()
+    // La progression est celle de la leçon : cette notion n'a qu'une page.
+    expect(screen.getByRole('img', { name: 'Page 1 sur 1' })).toBeInTheDocument()
     expect(await screen.findByRole('textbox', { name: 'main.go' })).toHaveTextContent(
       'fmt.Println("Bonjour, Go !")',
     )
@@ -74,22 +76,79 @@ describe('TourNotionPage', () => {
     expect(await run?.json()).toEqual({ files: [{ path: 'main.go', content: HELLO_CODE }] })
   })
 
-  it('links to the previous and the next page, across the notions of the Tour', async () => {
+  it('goes on through the pages of the lesson, then offers the next lesson', async () => {
     stubApi({ ...SIGNED_IN_API, ...TOUR_API })
     renderAt('/subjects/go/tour/packages-imports', signedIn())
 
-    expect(await screen.findByText('Page 2 sur 4')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Page précédente' })).toHaveAttribute(
+    expect(await screen.findByRole('img', { name: 'Page 1 sur 2' })).toBeInTheDocument()
+    // Avant la première page d'une leçon, la dernière de la leçon d'avant.
+    expect(await screen.findByRole('link', { name: 'Précédent' })).toHaveAttribute(
       'href',
       '/subjects/go/tour/hello-world',
     )
-    await userEvent.click(screen.getByRole('link', { name: 'Page suivante' }))
+    expect(screen.queryByRole('link', { name: 'Leçon suivante' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('link', { name: 'Continuer' }))
 
     expect(await screen.findByRole('heading', { name: 'Les alias' })).toBeInTheDocument()
-    expect(screen.getByText('Page 3 sur 4')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Page suivante' })).toHaveAttribute(
+    expect(screen.getByRole('img', { name: 'Page 2 sur 2' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Précédent' })).toHaveAttribute(
+      'href',
+      '/subjects/go/tour/packages-imports',
+    )
+    expect(screen.queryByRole('link', { name: 'Continuer' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Leçon suivante' })).toHaveAttribute(
       'href',
       '/subjects/go/tour/valeur-zero',
+    )
+  })
+
+  it('quits the lesson for the path', async () => {
+    stubApi({ ...SIGNED_IN_API, ...TOUR_API })
+    renderAt('/subjects/go/tour/hello-world', signedIn())
+
+    expect(await screen.findByRole('link', { name: 'Quitter la leçon' })).toHaveAttribute(
+      'href',
+      '/learn?subject=go',
+    )
+    expect(screen.getByRole('link', { name: 'Sommaire du Tour' })).toHaveAttribute(
+      'href',
+      '/subjects/go/tour',
+    )
+  })
+
+  it('quits the lesson for the outline of the Tour without an account', async () => {
+    stubApi(TOUR_API)
+    renderAt('/subjects/go/tour/hello-world')
+
+    expect(await screen.findByRole('link', { name: 'Quitter la leçon' })).toHaveAttribute(
+      'href',
+      '/subjects/go/tour',
+    )
+  })
+
+  it('hides the navigation on a phone while the lesson is read', async () => {
+    stubApi({ ...SIGNED_IN_API, ...TOUR_API })
+    renderAt('/subjects/go/tour/hello-world', signedIn())
+
+    await screen.findByRole('heading', { name: 'Le premier programme' })
+    await waitFor(() =>
+      expect(
+        screen.getByRole('navigation', { name: 'Navigation principale', hidden: true }),
+      ).toHaveClass('hidden'),
+    )
+  })
+
+  it('puts the program back as the page gave it', async () => {
+    stubApi({ ...SIGNED_IN_API, ...TOUR_API, 'POST /api/v1/playground-runs': { body: COMPLETED } })
+    renderAt('/subjects/go/tour/hello-world', signedIn())
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Exécuter' }))
+    expect(await screen.findByRole('region', { name: 'Sortie du programme' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Réinitialiser' }))
+
+    expect(screen.queryByRole('region', { name: 'Sortie du programme' })).not.toBeInTheDocument()
+    expect(await screen.findByRole('textbox', { name: 'main.go' })).toHaveTextContent(
+      'fmt.Println("Bonjour, Go !")',
     )
   })
 
@@ -97,8 +156,8 @@ describe('TourNotionPage', () => {
     stubApi({ ...SIGNED_IN_API, ...TOUR_API })
     renderAt('/subjects/go/tour/valeur-zero', signedIn())
 
-    expect(await screen.findByText('Page 4 sur 4')).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Page suivante' })).not.toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Retour au sommaire' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Leçon suivante' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Retour au sommaire' })).toHaveAttribute(
       'href',
       '/subjects/go/tour',
@@ -167,7 +226,7 @@ describe('TourNotionPage', () => {
     const fetchMock = stubApi({ ...SIGNED_IN_API, ...TOUR_API })
     renderAt('/subjects/go/tour/packages-imports', signedIn())
 
-    await userEvent.click(await screen.findByRole('link', { name: 'Page suivante' }))
+    await userEvent.click(await screen.findByRole('link', { name: 'Continuer' }))
     expect(await screen.findByRole('heading', { name: 'Les alias' })).toBeInTheDocument()
 
     await waitFor(() => expect(lastPages(fetchMock)).toHaveLength(2))
@@ -182,7 +241,7 @@ describe('TourNotionPage', () => {
     renderAt('/subjects/go/tour/packages-imports')
 
     // Une fois sur la page suivante, la première a fini de s'afficher : elle aurait déjà noté sa place.
-    await userEvent.click(await screen.findByRole('link', { name: 'Page suivante' }))
+    await userEvent.click(await screen.findByRole('link', { name: 'Continuer' }))
     expect(await screen.findByRole('heading', { name: 'Les alias' })).toBeInTheDocument()
 
     expect(lastPages(fetchMock)).toHaveLength(0)

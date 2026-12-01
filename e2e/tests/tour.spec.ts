@@ -48,10 +48,11 @@ test.describe('Le Tour', () => {
       'Bienvenue dans le Tour de Go !',
       { timeout: RUN_TIMEOUT },
     )
-    await page.getByRole('link', { name: 'Page suivante' }).click()
+    // La première leçon n'a qu'une page : la suite est la leçon suivante.
+    await page.getByRole('link', { name: 'Leçon suivante' }).click()
     await expect(page.getByRole('heading', { name: 'Le premier programme' })).toBeVisible()
 
-    await page.getByRole('navigation', { name: 'Fil d’Ariane' }).getByRole('link').click()
+    await page.getByRole('link', { name: 'Sommaire du Tour' }).click()
     await expect(page.getByRole('link', { name: 'Reprendre le Tour' })).toHaveAttribute(
       'href',
       '/subjects/go/tour/hello-world',
