@@ -3,18 +3,25 @@ import { LoadingState } from '../components/states/LoadingState'
 import { useEffect } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { ApiError } from '../api/errors'
-import { useSaveTourLastPage, useTour, useTourNotion } from '../api/tour'
+import { useSaveTourLastPage, useTour, useTourCheckpoint, useTourNotion } from '../api/tour'
 import { useSession } from '../auth/session'
 import { Markdown } from '../components/Markdown'
 import { useLayoutMode } from '../components/layoutMode'
 import { ReportButton } from '../components/ReportButton'
 import { practicePath } from '../practice/practicePath'
 import { ChapterExercises } from './ChapterExercises'
-import { NotionCheck } from './NotionCheck'
+import { LessonQuestions } from './LessonQuestions'
 import { Playground } from './Playground'
 import { TaskPanel } from './TaskPanel'
 import { TestYourself } from './TestYourself'
-import { neighbours, tourPath, tourSteps, type TourStep } from './tourSteps'
+import {
+  neighbours,
+  QUESTIONS_STEP,
+  questionsPath,
+  tourPath,
+  tourSteps,
+  type TourStep,
+} from './tourSteps'
 import { button } from '../components/ui/button'
 
 /**
@@ -23,15 +30,23 @@ import { button } from '../components/ui/button'
  * écran, deux colonnes (ADR 0050) : le cours à gauche, le code à droite, qui reste en vue pendant la lecture.
  */
 export function TourNotionPage() {
-  useLayoutMode({ wide: true })
   const { slug = '', notion = '' } = useParams()
   const [params] = useSearchParams()
   const pageNumber = Math.max(1, Number(params.get('page')) || 1)
   const outline = useTour(slug)
   const pages = useTourNotion(slug, notion)
   const session = useSession()
+  // Les questions de la leçon (ADR 0077) : une à la fois, sans la navigation, comme une session de révision.
+  const inQuestions = params.get('step') === QUESTIONS_STEP && session.status === 'authenticated'
+  useLayoutMode({ wide: !inQuestions, focus: inQuestions })
   const pageExists = pages.data !== undefined && pageNumber <= pages.data.pages.length
-  useRememberPage(slug, notion, pageNumber, session.status === 'authenticated' && pageExists)
+  // Répondre aux questions n'ouvre pas une page : « Reprendre le Tour » garde la dernière page lue.
+  useRememberPage(
+    slug,
+    notion,
+    pageNumber,
+    session.status === 'authenticated' && pageExists && !inQuestions,
+  )
   const tourLink = `/subjects/${encodeURIComponent(slug)}/tour`
 
   if (pages.isError) {
@@ -54,6 +69,18 @@ export function TourNotionPage() {
     )
   }
   if (!pages.data) return <LoadingState label="Chargement…" />
+
+  if (inQuestions) {
+    return (
+      <LessonQuestions
+        key={notion}
+        subject={slug}
+        subjectTitle={outline.data?.subjectTitle}
+        notion={notion}
+        title={pages.data.title}
+      />
+    )
+  }
 
   const page = pages.data.pages[pageNumber - 1]
   if (!page) {
@@ -151,17 +178,22 @@ function useRememberPage(subject: string, notion: string, page: number, enabled:
   }, [enabled, mutate, notion, page])
 }
 
-/** Les questions de la notion, sur sa dernière page : il faut être connecté pour les valider (ADR 0037). */
+/** Ce qui mène aux questions de la leçon, sur sa dernière page : il faut être connecté pour la valider (ADR 0037). */
 function Validation({ subject, notion }: { subject: string; notion: string }) {
   const session = useSession()
   const location = useLocation()
   if (session.status === 'authenticated') {
-    return <NotionCheck key={notion} subject={subject} notion={notion} />
+    return <LessonGate key={notion} subject={subject} notion={notion} />
   }
   if (session.status !== 'anonymous') return null
   return (
-    <section className="flex flex-col items-start gap-3 rounded-xl bg-surface p-5 shadow-sm">
-      <h2 className="text-lg font-semibold">Valider la notion</h2>
+    <section
+      aria-labelledby="lesson-gate"
+      className="flex flex-col items-start gap-3 rounded-xl bg-surface p-5 shadow-sm"
+    >
+      <h2 id="lesson-gate" className="text-lg font-semibold">
+        Valider la leçon
+      </h2>
       <p className="text-sm text-ink-muted">
         Connecte-toi pour répondre aux questions et suivre ta progression dans le Tour.
       </p>
@@ -172,6 +204,54 @@ function Validation({ subject, notion }: { subject: string; notion: string }) {
       >
         Se connecter pour valider
       </button>
+    </section>
+  )
+}
+
+/**
+ * La porte des questions d'une leçon (ADR 0077) : combien il y en a, et le bouton qui y mène. Une fois la leçon
+ * validée, elle le dit, et les questions se refont si l'on veut.
+ */
+function LessonGate({ subject, notion }: { subject: string; notion: string }) {
+  const checkpoint = useTourCheckpoint(subject, notion)
+  if (checkpoint.isError) {
+    return (
+      <ErrorState
+        message="Impossible de charger les questions de cette leçon."
+        onRetry={() => void checkpoint.refetch()}
+      />
+    )
+  }
+  if (!checkpoint.data) return null
+  const count = checkpoint.data.questions.length
+  return (
+    <section
+      aria-labelledby="lesson-gate"
+      className="flex flex-col items-start gap-3 rounded-xl bg-surface p-5 shadow-sm"
+    >
+      <h2 id="lesson-gate" className="text-lg font-semibold">
+        Valider la leçon
+      </h2>
+      {checkpoint.data.validated ? (
+        <>
+          <p role="status" className="font-medium text-success">
+            Leçon validée !
+          </p>
+          <Link to={questionsPath(subject, notion)} className={button({ variant: 'secondary' })}>
+            Refaire les questions
+          </Link>
+        </>
+      ) : (
+        <>
+          <p className="text-sm text-ink-muted">
+            {count} question{count > 1 ? 's' : ''}, une à la fois. Réponds juste à toutes pour
+            valider la leçon : elles ne comptent pas dans tes révisions.
+          </p>
+          <Link to={questionsPath(subject, notion)} className={button()}>
+            Passer aux questions
+          </Link>
+        </>
+      )}
     </section>
   )
 }

@@ -19,6 +19,7 @@ export function VerdictPanel({
   detail,
   nextRef,
   onNext,
+  nextLabel = 'Carte suivante',
   links,
   children,
 }: {
@@ -27,6 +28,8 @@ export function VerdictPanel({
   detail?: string
   nextRef: Ref<HTMLButtonElement>
   onNext: () => void
+  /** Ce que dit le bouton : « Carte suivante » en révision, « Continuer » dans une leçon. */
+  nextLabel?: string
   links?: ReactNode
   children: ReactNode
 }) {
@@ -44,7 +47,7 @@ export function VerdictPanel({
         onClick={onNext}
         className={`w-full shrink-0 md:w-auto md:min-w-56 md:self-start ${button({ variant: correct ? 'success' : 'primary', size: 'lg' })}`}
       >
-        Carte suivante
+        {nextLabel}
       </button>
       {links && (
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">{links}</div>
