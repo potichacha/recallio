@@ -5,7 +5,9 @@ test.describe('Cours', () => {
   test('opens the course of Java from the door « Apprendre », with the mastery of its notions, then reads a lesson', async ({
     page,
   }) => {
-    await signIn(page, USERS.bob, '/learn')
+    // Les sujets de la porte : qui suit un sujet doté d'un Tour ouvre « Apprendre » sur son chemin, et les retrouve à
+    // cette adresse. Elle rend ce parcours indépendant de ce que bob suit déjà.
+    await signIn(page, USERS.bob, '/learn?view=catalog')
     // Chaque sujet de la porte mène à son Tour, à son cours et à ses cartes (ADR 0077).
     await page
       .getByRole('region', { name: 'Langages' })
