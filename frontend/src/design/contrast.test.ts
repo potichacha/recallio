@@ -53,6 +53,9 @@ const PAIRS: [string, string, number][] = [
   ['info-soft', 'info', TEXT],
   // L'accueil (ADR 0077) : les segments remplis de la carte dominante, le texte des deux tuiles, et leurs écussons.
   ['sun', 'hero', GRAPHIC],
+  // Sur un téléphone, le compte des leçons et les segments remplis passent devant le disque de son dessin.
+  ['on-hero', 'hero-shade', TEXT],
+  ['sun', 'hero-shade', GRAPHIC],
   ['ink-soft', 'info-soft', TEXT],
   ['ink-soft', 'sun-soft', TEXT],
   ['on-badge-practice', 'info', GRAPHIC],
@@ -182,4 +185,16 @@ describe('the contrasts of the design tokens (ADR 0058)', () => {
   it('keeps every text and control readable in the dark theme', () => {
     expect(tooFaint(dark)).toEqual([])
   })
+
+  // En sombre, le disque avait la couleur de la page et de la piste : il trouait la carte, et un segment y disparaissait.
+  it.each([
+    ['light', light],
+    ['dark', dark],
+  ])(
+    'draws the disc of the home card apart from the card, its track and the page (%s)',
+    (_, theme) => {
+      const others = [theme.hero, theme['hero-track'], theme.canvas]
+      expect(others).not.toContain(theme['hero-shade'])
+    },
+  )
 })
