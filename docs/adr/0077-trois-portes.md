@@ -164,3 +164,22 @@ confondus, puis chaque sujet suivi avec ses cartes dues et ses nouvelles cartes.
 - **Écarts avec la planche** : pas de durée estimée (« environ 5 min »), que rien ne mesure ; pas de flèche de retour,
   la navigation restant affichée ; le logo du sujet à la place de son monogramme. Le graphe des « jours qui viennent »
   n'est pas fait : aucune route ne donne les cartes prévues par jour, il viendra avec elle.
+
+## Note du 2026-12-01 : les questions d'une leçon (étape 4)
+
+Sur la dernière page d'une notion du Tour, « Passer aux questions » ouvre les questions de la leçon
+(`/subjects/<sujet>/tour/<notion>?step=questions`), sans la navigation, comme une session de révision.
+
+- **Une question à la fois, puis son verdict** dans le panneau de la révision (ADR 0058) : juste ou faux, avec
+  l'explication, et « Continuer ». Le serveur corrige chaque réponse par la route de l'entraînement libre (ADR 0038),
+  qui n'enregistre rien.
+- **La validation ne change pas** (ADR 0037, 0059) : à la dernière question, toutes les réponses partent ensemble vers
+  la route qui valide la notion, et il les faut toutes justes. Aucune route ni règle nouvelle côté serveur.
+- **La fin de leçon** : validée, « Leçon terminée ! », les réponses justes, la série, et « Continuer » vers le chemin ;
+  sinon, « Presque ! », et les questions se refont depuis la première. Une leçon déjà validée garde ses questions à
+  refaire.
+- **Écarts avec les planches** : ni XP ni quête sur l'écran de fin, une leçon n'en rapportant pas par elle-même ; pas de
+  « Partager ma série » ; les choix en liste plutôt qu'en grille de deux colonnes, comme en révision, pour des réponses
+  longues ; pas d'indice au-dessus de la question.
+- **Reste pour l'étape 4** : les pages de la leçon dans le nouveau style (la croix, la progression en segments,
+  « Continuer »), les deux colonnes sur ordinateur, et la leçon d'une notion sans page.

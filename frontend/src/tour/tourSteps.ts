@@ -37,6 +37,19 @@ export function tourPath(subject: string, step: TourStep): string {
   return step.page > 1 ? `${base}?page=${step.page}` : base
 }
 
+/** Dans l'adresse d'une notion, `?step=questions` ouvre les questions de sa leçon (ADR 0077). */
+export const QUESTIONS_STEP = 'questions'
+
+/** Le lien des questions d'une leçon : `/subjects/go/tour/hello-world?step=questions`. */
+export function questionsPath(subject: string, notion: string): string {
+  return `${tourPath(subject, { notion, page: 1 })}?step=${QUESTIONS_STEP}`
+}
+
+/** Le chemin du sujet (ADR 0077), où ramène une leçon quittée ou terminée. */
+export function learningPathOf(subject: string): string {
+  return `/learn?subject=${encodeURIComponent(subject)}`
+}
+
 /**
  * La place d'une page dans le Tour, et ses voisines. `index` vaut -1 tant que le sommaire n'est pas chargé, ou si la
  * page n'y est pas.

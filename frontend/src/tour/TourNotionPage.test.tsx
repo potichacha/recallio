@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { fakeSession, renderAt, sentRequests, SIGNED_IN_API, stubApi } from '../test/render'
-import { checkpoint, checkResult, HELLO_CODE, TEST_TOUR, tourNotion } from './tourFixtures'
+import { checkpoint, HELLO_CODE, TEST_TOUR, tourNotion } from './tourFixtures'
 
 const signedIn = () => fakeSession({ status: 'authenticated', userName: 'Alice' })
 
@@ -234,44 +234,28 @@ describe('TourNotionPage', () => {
     )
   })
 
-  it('validates the notion once every answer is right, after a retry', async () => {
-    const responses: Parameters<typeof stubApi>[0] = {
-      ...SIGNED_IN_API,
-      ...TOUR_API,
-      'POST /api/v1/me/tour/go/hello-world/checks': { body: checkResult(false) },
-    }
-    const fetchMock = stubApi(responses)
+  // Les questions elles-mêmes, une à la fois, sont dans LessonQuestions.test.tsx.
+  it('leads to the questions of the lesson from its last page', async () => {
+    stubApi({ ...SIGNED_IN_API, ...TOUR_API })
     renderAt('/subjects/go/tour/hello-world', signedIn())
 
-    const check = await screen.findByRole('region', { name: 'Valider la notion' })
-    await userEvent.click(within(check).getByRole('radio', { name: 'Vrai' }))
-    await userEvent.type(within(check).getByRole('textbox', { name: 'Trou 1' }), 'fmt')
-    await userEvent.click(within(check).getByRole('button', { name: 'Vérifier' }))
-
-    expect(await within(check).findByText('Attendu : main')).toBeInTheDocument()
-    expect(within(check).getAllByText('Pas tout à fait.')).toHaveLength(2)
-    expect(within(check).getByText('Bonne réponse, non cochée')).toBeInTheDocument()
-    const sent = sentRequests(fetchMock).find((request) => request.url.endsWith('/checks'))
-    expect(await sent?.json()).toEqual({
-      answers: [
-        { cardId: 'q1', selectedChoices: [0] },
-        { cardId: 'q2', filledBlanks: ['fmt'] },
-      ],
-    })
-
-    responses['POST /api/v1/me/tour/go/hello-world/checks'] = { body: checkResult(true) }
-    await userEvent.click(within(check).getByRole('button', { name: 'Réessayer' }))
-    await userEvent.click(within(check).getByRole('radio', { name: 'Faux' }))
-    const blank = within(check).getByRole('textbox', { name: 'Trou 1' })
-    await userEvent.clear(blank)
-    await userEvent.type(blank, 'main')
-    await userEvent.click(within(check).getByRole('button', { name: 'Vérifier' }))
-
-    expect(await within(check).findByRole('status')).toHaveTextContent('Notion validée !')
-    expect(within(check).queryByRole('button', { name: 'Réessayer' })).not.toBeInTheDocument()
+    const gate = await screen.findByRole('region', { name: 'Valider la leçon' })
+    expect(await within(gate).findByText(/^2 questions, une à la fois\./)).toBeInTheDocument()
+    expect(within(gate).getByRole('link', { name: 'Passer aux questions' })).toHaveAttribute(
+      'href',
+      '/subjects/go/tour/hello-world?step=questions',
+    )
   })
 
-  it('says when the notion is already validated', async () => {
+  it('keeps the questions for the last page of a lesson', async () => {
+    stubApi({ ...SIGNED_IN_API, ...TOUR_API })
+    renderAt('/subjects/go/tour/packages-imports', signedIn())
+
+    expect(await screen.findByRole('heading', { name: 'Packages et imports' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Valider la leçon' })).not.toBeInTheDocument()
+  })
+
+  it('says when the lesson is already validated, and lets its questions be done again', async () => {
     stubApi({
       ...SIGNED_IN_API,
       ...TOUR_API,
@@ -279,11 +263,15 @@ describe('TourNotionPage', () => {
     })
     renderAt('/subjects/go/tour/hello-world', signedIn())
 
-    const check = await screen.findByRole('region', { name: 'Valider la notion' })
-    expect(await within(check).findByRole('status')).toHaveTextContent('Notion validée !')
+    const gate = await screen.findByRole('region', { name: 'Valider la leçon' })
+    expect(await within(gate).findByRole('status')).toHaveTextContent('Leçon validée !')
+    expect(within(gate).getByRole('link', { name: 'Refaire les questions' })).toHaveAttribute(
+      'href',
+      '/subjects/go/tour/hello-world?step=questions',
+    )
   })
 
-  it('asks a visitor to sign in to validate the notion', async () => {
+  it('asks a visitor to sign in to validate the lesson', async () => {
     stubApi(TOUR_API)
     const session = fakeSession()
     renderAt('/subjects/go/tour/hello-world', session)

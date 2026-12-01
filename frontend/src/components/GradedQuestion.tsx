@@ -14,12 +14,15 @@ export function GradedQuestion({
   draft,
   correction,
   onChange,
+  inlineVerdict = true,
 }: {
   question: GradedQuestionData
   label: string
   draft: AnswerDraft
   correction: GradedCorrection | undefined
   onChange: (draft: AnswerDraft) => void
+  /** Faux quand le verdict et l'explication sont montrés ailleurs : le panneau d'une leçon. */
+  inlineVerdict?: boolean
 }) {
   const choices = useShuffledChoices(question.cardId, question.choices)
   return (
@@ -82,7 +85,7 @@ export function GradedQuestion({
           ))}
         </>
       )}
-      {correction && (
+      {correction && inlineVerdict && (
         <div
           className={`flex flex-col gap-2 rounded-xl border-2 p-3 text-sm ${correction.correct ? 'border-success-line bg-success-soft' : 'border-danger-line bg-danger-soft'}`}
         >

@@ -1,4 +1,4 @@
-import { expect, test, type Locator } from './support/test'
+import { expect, test, type Locator, type Page } from './support/test'
 import { signIn, USERS } from './support/auth'
 
 /** Une exécution passe par le vrai runner et un conteneur du bac à sable Go (ADR 0037) : quelques secondes. */
@@ -58,34 +58,43 @@ test.describe('Le Tour', () => {
     )
   })
 
-  test('validates the first notion with its questions, retrying with the corrections', async ({
+  test('validates the first lesson with its questions, one at a time, retrying with the corrections', async ({
     page,
   }) => {
     await signIn(page, USERS.alice, '/subjects/go/tour')
     await page.getByRole('link', { name: 'Bienvenue', exact: true }).click()
-    const check = page.getByRole('region', { name: 'Valider la notion' })
-    // La première notion du Tour Go n'a que des cartes à choix : on y répond en cochant.
-    const questions = check.getByRole('group')
-    await expect(questions.first()).toBeVisible()
+    // Sur une pile qui a déjà servi, la leçon a pu être validée avant : ses questions se refont.
+    await page
+      .getByRole('region', { name: 'Valider la leçon' })
+      .getByRole('link', { name: /^(Passer aux questions|Refaire les questions)$/ })
+      .click()
 
-    // Un premier essai, le premier choix partout : la correction montre ensuite les bonnes réponses. Sur une pile qui a
-    // déjà servi, la notion a pu être validée avant, et elle le reste.
-    for (const question of await questions.all()) {
+    // Un premier essai, le premier choix partout : chaque verdict montre la bonne réponse. La première leçon du Tour
+    // Go n'a que des cartes à choix : on y répond en cochant.
+    const rights = await answerEveryQuestion(page, async (question) => {
       await question.getByRole('radio').or(question.getByRole('checkbox')).first().check()
-    }
-    await check.getByRole('button', { name: 'Vérifier' }).click()
-    const validated = check.getByRole('status')
-    const retry = check.getByRole('button', { name: 'Réessayer' })
-    await expect(validated.or(retry)).toBeVisible()
+    })
+    const done = page.getByRole('heading', { name: 'Leçon terminée !' })
+    const retry = page.getByRole('button', { name: 'Refaire les questions' })
+    await expect(done.or(retry)).toBeVisible()
     if (await retry.isVisible()) {
-      const rights = await rightChoices(questions)
       await retry.click()
-      await choose(questions, rights)
-      await check.getByRole('button', { name: 'Vérifier' }).click()
+      // Les choix sont mélangés à chaque affichage : on retrouve les bons par leur texte.
+      let asked = 0
+      await answerEveryQuestion(page, async (question) => {
+        const wanted = rights[asked++] ?? []
+        for (const option of await question.locator('label').all()) {
+          const text = ((await option.textContent()) ?? '').trim()
+          if (wanted.includes(text)) await option.locator('input').check()
+        }
+      })
     }
 
-    await expect(validated).toHaveText('Notion validée !')
-    await page.getByRole('navigation', { name: 'Fil d’Ariane' }).getByRole('link').click()
+    await expect(done).toBeVisible()
+    // « Continuer » ramène au chemin ; le sommaire du Tour dit la notion validée.
+    await page.getByRole('link', { name: 'Continuer' }).click()
+    await expect(page).toHaveURL(/\/learn\?subject=go$/)
+    await page.goto('/subjects/go/tour')
     await expect(page.getByRole('listitem').filter({ hasText: 'Bienvenue' })).toContainText(
       'validée',
     )
@@ -127,25 +136,33 @@ test.describe('Le Tour', () => {
   })
 })
 
-/** Ce que la correction dit de chaque choix, question par question : fallait-il le cocher ? */
-async function rightChoices(questions: Locator): Promise<boolean[][]> {
-  return Promise.all(
-    (await questions.all()).map((question) =>
-      question
-        .locator('label')
-        .evaluateAll((options) =>
-          options.map((option) => option.textContent?.includes('Bonne réponse') ?? false),
-        ),
-    ),
-  )
-}
-
-/** Coche les bons choix de chaque question, et seulement eux. */
-async function choose(questions: Locator, rights: boolean[][]) {
-  for (const [index, question] of (await questions.all()).entries()) {
-    for (const [at, input] of (await question.locator('input').all()).entries()) {
-      if (rights[index]?.[at]) await input.check()
-      else if ((await input.getAttribute('type')) === 'checkbox') await input.uncheck()
-    }
+/**
+ * Répond aux questions d'une leçon, une à la fois, et rend pour chacune le texte de ses bons choix, lu dans sa
+ * correction.
+ */
+async function answerEveryQuestion(
+  page: Page,
+  answer: (question: Locator) => Promise<void>,
+): Promise<string[][]> {
+  const position = page.getByRole('img', { name: /^Question 1 sur \d+$/ })
+  await expect(position).toBeVisible()
+  const total = Number(/sur (\d+)$/.exec((await position.getAttribute('aria-label')) ?? '')?.[1])
+  const rights: string[][] = []
+  for (let asked = 1; asked <= total; asked++) {
+    await expect(page.getByRole('img', { name: `Question ${asked} sur ${total}` })).toBeVisible()
+    const question = page.locator('main form')
+    await answer(question)
+    await question.getByRole('button', { name: 'Valider' }).click()
+    await expect(question.getByText(/^(Juste !|Pas tout à fait\.)$/)).toBeVisible()
+    rights.push(
+      await question.locator('label').evaluateAll((options) =>
+        options
+          .map((option) => (option.textContent ?? '').trim())
+          .filter((text) => /Bonne réponse(, non cochée)?$/.test(text))
+          .map((text) => text.replace(/Bonne réponse(, non cochée)?$/, '').trim()),
+      ),
+    )
+    await question.getByRole('button', { name: /^(Continuer|Terminer la leçon)$/ }).click()
   }
+  return rights
 }
