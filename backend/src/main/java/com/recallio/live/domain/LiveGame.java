@@ -1,8 +1,11 @@
 package com.recallio.live.domain;
 
+import com.recallio.live.domain.LiveExceptions.GameNotFinishedException;
 import com.recallio.live.domain.LiveExceptions.HostOnlyException;
 import com.recallio.live.domain.LiveExceptions.LiveGameFullException;
 import com.recallio.live.domain.LiveExceptions.LiveGameStartedException;
+import com.recallio.live.domain.LiveExceptions.NoPlayersException;
+import com.recallio.live.domain.LiveExceptions.NotACodeGameException;
 import com.recallio.live.domain.LiveExceptions.NotInGameException;
 import com.recallio.live.domain.LiveExceptions.RoundClosedException;
 import java.time.Duration;
@@ -13,17 +16,28 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
+import java.util.stream.IntStream;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Une partie live (CLAUDE.md, section 6.5 ; ADR 0021 et 0022) : un hôte, membre du groupe, l'ouvre sur un sujet du
- * groupe ; les membres la rejoignent ; l'hôte la démarre, et la même question est posée à tous au même moment.
+ * Une partie live (CLAUDE.md, section 6.5 ; ADR 0021 et 0022). Elle est de l'une de deux sortes :
  *
- * <p>Le déroulé est une machine à états pilotée par le temps : {@code LOBBY} → ({@code QUESTION} → {@code REVEAL}) × N
- * → {@code FINISHED}. Chaque méthode reçoit l'instant présent : la partie ne lit jamais d'horloge, ce qui la rend
- * testable. Elle se partage entre les connexions de ses joueurs et le minuteur, d'où les méthodes {@code synchronized}.
+ * <ul>
+ *   <li>la partie <em>d'un groupe</em> : un membre l'ouvre sur un sujet du groupe, les membres la rejoignent ;
+ *   <li>la partie <em>à code</em> (ADR 0080) : n'importe qui l'ouvre sur un ou plusieurs sujets, avec ses réglages, et on
+ *       la rejoint par son code à six chiffres. Qui a donné le bon code y a une <em>place</em>, avec son pseudo et sa
+ *       couleur, et la garde : il peut se reconnecter à tout moment.
+ * </ul>
+ *
+ * <p>Dans les deux cas l'hôte la démarre, et la même question est posée à tous au même moment. Le déroulé est une machine
+ * à états pilotée par le temps : {@code LOBBY} → ({@code QUESTION} → {@code REVEAL}) × N → {@code FINISHED}. Chaque
+ * méthode reçoit l'instant présent : la partie ne lit jamais d'horloge, ce qui la rend testable. Elle se partage entre
+ * les connexions de ses joueurs et le minuteur, d'où les méthodes {@code synchronized}.
  *
  * <p>Un joueur peut avoir plusieurs connexions (deux onglets) : il reste dans la partie tant qu'il en garde une.
  */
@@ -38,17 +52,35 @@ public final class LiveGame {
     /** Une partie finie reste affichée (podium) ce temps-là, puis quitte la mémoire. */
     public static final Duration KEPT_AFTER_END = Duration.ofMinutes(10);
 
+    /**
+     * Une partie à code jamais démarrée ferme au bout de ce temps, même avec du monde dans la salle : son code retourne
+     * au tirage (ADR 0080).
+     */
+    public static final Duration LOBBY_LIFETIME = Duration.ofMinutes(30);
+
     private final UUID id;
-    private final UUID groupId;
-    private final String subjectSlug;
+    /** Absent pour une partie à code. */
+    private final @Nullable UUID groupId;
+    /** Absent pour une partie de groupe. */
+    private final @Nullable GameCode code;
+
     private final Instant createdAt;
+    /** Les places d'une partie à code : qui a donné le bon code, connecté ou non. Vide pour une partie de groupe. */
+    private final Map<UUID, Seat> seats = new LinkedHashMap<>();
+
     private final Map<UUID, Player> players = new LinkedHashMap<>();
     /** Tous ceux qui ont joué, même partis depuis : ils gardent leurs points au classement. */
-    private final Map<UUID, String> participants = new LinkedHashMap<>();
+    private final Map<UUID, Seat> participants = new LinkedHashMap<>();
     /** Les réponses de chaque question, par joueur. */
     private final List<Map<UUID, Answer>> answers = new ArrayList<>();
     /** L'instant où chaque question a été posée : la rapidité d'une réponse se mesure depuis. */
     private final List<Instant> askedAt = new ArrayList<>();
+
+    private List<String> subjectSlugs;
+    /** Les réglages d'une partie à code ; absents pour une partie de groupe. */
+    private @Nullable CodeGameSettings settings;
+    /** Les connexions d'un hôte qui présente sans jouer : il suit la partie, hors des joueurs et du classement. */
+    private int presenterConnections;
 
     private LiveGameStatus status = LiveGameStatus.LOBBY;
     private List<LiveQuestion> questions = List.of();
@@ -59,43 +91,146 @@ public final class LiveGame {
     private @Nullable Instant finishedAt;
     /** Change si l'hôte quitte la salle d'attente : quelqu'un doit pouvoir démarrer la partie. */
     private UUID hostId;
+    /** La partie ouverte pour « rejouer avec les mêmes joueurs », une fois celle-ci finie. */
+    private @Nullable UUID rematchGameId;
 
+    /** Une partie de groupe, sur un sujet du groupe. */
     public LiveGame(UUID id, UUID groupId, String subjectSlug, UUID hostId, Instant createdAt) {
         this.id = id;
         this.groupId = groupId;
-        this.subjectSlug = subjectSlug;
+        this.code = null;
+        this.subjectSlugs = List.of(subjectSlug);
         this.hostId = hostId;
         this.createdAt = createdAt;
+    }
+
+    private LiveGame(UUID id, GameCode code, CodeGameSettings settings, UUID hostId, Instant createdAt) {
+        this.id = id;
+        this.groupId = null;
+        this.code = code;
+        this.settings = settings;
+        this.subjectSlugs = settings.subjectSlugs();
+        this.hostId = hostId;
+        this.createdAt = createdAt;
+    }
+
+    /**
+     * Une partie à code (ADR 0080), en salle d'attente.
+     *
+     * @param seats ceux qui y ont déjà leur place : l'hôte, et les joueurs de la partie d'avant pour une revanche
+     */
+    public static LiveGame withCode(
+            UUID id, GameCode code, CodeGameSettings settings, UUID hostId, Map<UUID, Seat> seats, Instant createdAt) {
+        if (!seats.containsKey(hostId)) {
+            throw new IllegalArgumentException("L'hôte a sa place dans sa partie");
+        }
+        LiveGame game = new LiveGame(id, code, settings, hostId, createdAt);
+        game.seats.putAll(seats);
+        return game;
     }
 
     public UUID id() {
         return id;
     }
 
-    public UUID groupId() {
+    /** Le groupe de la partie ; {@code null} pour une partie à code. */
+    public @Nullable UUID groupId() {
         return groupId;
     }
 
-    public String subjectSlug() {
-        return subjectSlug;
+    public boolean isCodeGame() {
+        return code != null;
+    }
+
+    /** Le code tiré pour la partie, qu'il vaille encore ou non ; {@code null} pour une partie de groupe. */
+    public @Nullable GameCode code() {
+        return code;
+    }
+
+    /** Le code tant qu'il vaut : en salle d'attente. Une partie commencée ne se rejoint plus par son code. */
+    public synchronized @Nullable GameCode openCode() {
+        return status == LiveGameStatus.LOBBY ? code : null;
+    }
+
+    /** Le sujet de la partie, ou le premier si elle en mêle plusieurs. */
+    public synchronized String subjectSlug() {
+        return subjectSlugs.getFirst();
+    }
+
+    /** Les réglages d'une partie à code ; {@code null} pour une partie de groupe. */
+    public synchronized @Nullable CodeGameSettings settings() {
+        return settings;
+    }
+
+    /** Vrai si l'utilisateur a sa place dans cette partie à code. */
+    public synchronized boolean hasSeat(UUID userId) {
+        return seats.containsKey(userId);
+    }
+
+    /** Les places de la partie : de quoi inviter les mêmes joueurs à la suivante. */
+    public synchronized Map<UUID, Seat> seats() {
+        return new LinkedHashMap<>(seats);
+    }
+
+    /** Le pseudo de l'hôte, s'il a une place ou s'il a joué : « Partie de Lina ». */
+    public synchronized @Nullable String hostName() {
+        Seat seat = seats.get(hostId);
+        Seat known = seat == null ? participants.get(hostId) : seat;
+        return known == null ? null : known.displayName();
+    }
+
+    /** Vrai si l'utilisateur est l'hôte d'une partie qui n'est pas finie : la limite de parties par compte. */
+    public synchronized boolean isUnfinishedAndHostedBy(UUID userId) {
+        return status != LiveGameStatus.FINISHED && hostId.equals(userId);
+    }
+
+    /**
+     * Donne sa place à qui a présenté le bon code, avec son pseudo et sa couleur ; le redonner les met à jour.
+     *
+     * @return l'état de la partie, ou vide si elle a démarré entre-temps : son code ne vaut plus
+     * @throws LiveGameFullException si la partie compte déjà {@link #MAX_PLAYERS} places
+     */
+    public synchronized Optional<Snapshot> admit(UUID userId, String displayName, PlayerColor color) {
+        if (code == null || status != LiveGameStatus.LOBBY) {
+            return Optional.empty();
+        }
+        if (!seats.containsKey(userId) && seats.size() >= MAX_PLAYERS) {
+            throw new LiveGameFullException(MAX_PLAYERS);
+        }
+        Seat seat = new Seat(displayName, color);
+        seats.put(userId, seat);
+        Player connected = players.get(userId);
+        if (connected != null) {
+            players.put(userId, new Player(userId, seat, connected.joinedAt(), connected.connections()));
+            participants.put(userId, seat);
+        }
+        return Optional.of(snapshot());
     }
 
     /**
      * Une connexion de plus pour ce joueur ; il entre dans la partie à sa première connexion, même en cours de partie.
+     * Dans une partie à code, son pseudo et sa couleur sont ceux de sa place ; un hôte qui présente est connecté sans
+     * être un joueur.
      *
+     * @param displayName son nom, pour une partie de groupe
      * @throws LiveGameFullException si la partie compte déjà {@link #MAX_PLAYERS} joueurs
      */
     public synchronized Snapshot join(UUID userId, String displayName, Instant now) {
+        if (presents(userId)) {
+            presenterConnections++;
+            return snapshot();
+        }
         Player current = players.get(userId);
         if (current == null && players.size() >= MAX_PLAYERS) {
             throw new LiveGameFullException(MAX_PLAYERS);
         }
+        Seat seat = seats.getOrDefault(userId, new Seat(displayName, PlayerColor.DEFAULT));
         players.put(
                 userId,
                 current == null
-                        ? new Player(userId, displayName, now, 1)
+                        ? new Player(userId, seat, now, 1)
                         : current.withConnections(current.connections() + 1));
-        participants.putIfAbsent(userId, displayName);
+        participants.putIfAbsent(userId, seat);
         return snapshot();
     }
 
@@ -105,6 +240,13 @@ public final class LiveGame {
      * présent arrivé le plus tôt : sinon personne ne pourrait démarrer.
      */
     public synchronized Snapshot leave(UUID userId, Instant now) {
+        if (presents(userId) && presenterConnections > 0) {
+            presenterConnections--;
+            if (presenterConnections == 0) {
+                handOverHostIfNeeded(userId);
+            }
+            return snapshot();
+        }
         Player current = players.get(userId);
         if (current != null) {
             if (current.connections() > 1) {
@@ -118,10 +260,53 @@ public final class LiveGame {
         return snapshot();
     }
 
+    /** Vrai pour l'hôte d'une partie à code qui a choisi de la présenter sans jouer. */
+    private boolean presents(UUID userId) {
+        CodeGameSettings current = settings;
+        return current != null && !current.hostPlays() && userId.equals(hostId);
+    }
+
     private void handOverHostIfNeeded(UUID leaving) {
         if (status == LiveGameStatus.LOBBY && leaving.equals(hostId) && !players.isEmpty()) {
             hostId = players.keySet().iterator().next();
+            CodeGameSettings current = settings;
+            if (current != null) {
+                // Le nouvel hôte est un joueur : il le reste.
+                settings = current.withHostPlaying();
+            }
         }
+    }
+
+    /**
+     * L'hôte change les réglages d'une partie à code, tant qu'elle n'a pas démarré. S'il passe de joueur à présentateur,
+     * ou l'inverse, ses connexions le suivent.
+     *
+     * @throws NotACodeGameException pour une partie de groupe, dont les réglages sont ceux du groupe
+     * @throws HostOnlyException si {@code userId} n'est pas l'hôte
+     * @throws LiveGameStartedException si la partie a déjà démarré
+     */
+    public synchronized Snapshot updateSettings(UUID userId, CodeGameSettings updated, Instant now) {
+        CodeGameSettings current = settings;
+        if (current == null) {
+            throw new NotACodeGameException();
+        }
+        requireHost(userId);
+        if (status != LiveGameStatus.LOBBY) {
+            throw new LiveGameStartedException();
+        }
+        settings = updated;
+        subjectSlugs = updated.subjectSlugs();
+        if (current.hostPlays() && !updated.hostPlays()) {
+            Player host = players.remove(hostId);
+            participants.remove(hostId);
+            presenterConnections = host == null ? 0 : host.connections();
+        } else if (!current.hostPlays() && updated.hostPlays() && presenterConnections > 0) {
+            Seat seat = seats.getOrDefault(hostId, new Seat("", PlayerColor.DEFAULT));
+            players.put(hostId, new Player(hostId, seat, now, presenterConnections));
+            participants.put(hostId, seat);
+            presenterConnections = 0;
+        }
+        return snapshot();
     }
 
     /**
@@ -129,13 +314,15 @@ public final class LiveGame {
      *
      * @throws HostOnlyException si {@code userId} n'est pas l'hôte
      * @throws LiveGameStartedException si la partie a déjà démarré
+     * @throws NoPlayersException si l'hôte présente et que personne n'a rejoint la partie
      */
     public synchronized Snapshot start(UUID userId, List<LiveQuestion> series, LiveTiming rhythm, Instant now) {
-        if (!userId.equals(hostId)) {
-            throw new HostOnlyException();
-        }
+        requireHost(userId);
         if (status != LiveGameStatus.LOBBY) {
             throw new LiveGameStartedException();
+        }
+        if (presents(userId) && players.isEmpty()) {
+            throw new NoPlayersException();
         }
         if (series.isEmpty()) {
             throw new IllegalArgumentException("Une partie a au moins une question");
@@ -151,7 +338,7 @@ public final class LiveGame {
      * Enregistre la réponse d'un joueur à la question en cours. Seule la première compte : la renvoyer ne change rien.
      * Quand tous les joueurs présents ont répondu, la correction est révélée sans attendre la fin du chrono.
      *
-     * @throws NotInGameException si l'utilisateur n'est pas connecté à la partie
+     * @throws NotInGameException si l'utilisateur n'est pas connecté à la partie, ou s'il la présente sans jouer
      * @throws RoundClosedException si la question n'attend plus de réponse (chrono écoulé, ou autre question)
      */
     public synchronized Snapshot answer(UUID userId, int questionIndex, Set<Integer> selected, Instant now) {
@@ -168,6 +355,55 @@ public final class LiveGame {
                         new Answer(Set.copyOf(selected), questions.get(round).isCorrect(selected), now));
         revealIfEveryoneAnswered(now);
         return snapshot();
+    }
+
+    /**
+     * L'hôte passe à la réponse sans attendre la fin du chrono (« Passer à la réponse », sur son écran) : ceux qui
+     * n'ont pas répondu ne marquent rien.
+     *
+     * @throws HostOnlyException si {@code userId} n'est pas l'hôte
+     * @throws RoundClosedException si aucune question n'attend de réponse
+     */
+    public synchronized Snapshot skipToReveal(UUID userId, Instant now) {
+        requireHost(userId);
+        if (status != LiveGameStatus.QUESTION) {
+            throw new RoundClosedException();
+        }
+        reveal(now);
+        return snapshot();
+    }
+
+    /**
+     * « Rejouer avec les mêmes joueurs » : la partie suivante, ouverte une seule fois. Un second appel rend la même
+     * tant qu'elle existe.
+     *
+     * @param stillOpen dit si la partie déjà ouverte pour rejouer existe encore
+     * @param opener ouvre la partie suivante et rend son identifiant
+     * @throws NotACodeGameException pour une partie de groupe
+     * @throws HostOnlyException si {@code userId} n'est pas l'hôte
+     * @throws GameNotFinishedException si la partie n'est pas finie
+     */
+    public synchronized UUID rematch(UUID userId, Predicate<UUID> stillOpen, Supplier<UUID> opener) {
+        if (code == null) {
+            throw new NotACodeGameException();
+        }
+        requireHost(userId);
+        if (status != LiveGameStatus.FINISHED) {
+            throw new GameNotFinishedException();
+        }
+        UUID existing = rematchGameId;
+        if (existing != null && stillOpen.test(existing)) {
+            return existing;
+        }
+        UUID opened = opener.get();
+        rematchGameId = opened;
+        return opened;
+    }
+
+    private void requireHost(UUID userId) {
+        if (!userId.equals(hostId)) {
+            throw new HostOnlyException();
+        }
     }
 
     /**
@@ -204,7 +440,16 @@ public final class LiveGame {
         if (status != LiveGameStatus.FINISHED || started == null || finished == null) {
             throw new IllegalStateException("La partie " + id + " n'est pas finie");
         }
-        return new LiveGameResult(id, groupId, subjectSlug, hostId, started, finished, questions.size(), standings());
+        return new LiveGameResult(
+                id,
+                groupId,
+                subjectSlugs.getFirst(),
+                hostId,
+                started,
+                finished,
+                questions.size(),
+                standings(),
+                subjectSlugs);
     }
 
     /** L'échéance de l'étape en cours ; aucune en salle d'attente ni une fois la partie finie. */
@@ -212,9 +457,9 @@ public final class LiveGame {
         return phaseEndsAt;
     }
 
-    /** Vrai si plus personne n'est dans la partie. */
+    /** Vrai si plus personne n'est connecté à la partie, ni joueur, ni hôte qui présente. */
     public synchronized boolean isEmpty() {
-        return players.isEmpty();
+        return players.isEmpty() && presenterConnections == 0;
     }
 
     /** La partie ne bloque plus son groupe : finie, ou salle restée vide au-delà de {@link #ABANDONED_AFTER}. */
@@ -223,12 +468,14 @@ public final class LiveGame {
     }
 
     /**
-     * La partie peut quitter la mémoire, même si des joueurs y sont encore connectés : salle abandonnée, ou partie finie
-     * depuis plus de {@link #KEPT_AFTER_END}.
+     * La partie peut quitter la mémoire, même si des joueurs y sont encore connectés : salle abandonnée, partie finie
+     * depuis plus de {@link #KEPT_AFTER_END}, ou partie à code jamais démarrée après {@link #LOBBY_LIFETIME}.
      */
     public synchronized boolean isExpiredAt(Instant now) {
         Instant finished = finishedAt;
-        return isAbandonedAt(now) || (finished != null && !now.isBefore(finished.plus(KEPT_AFTER_END)));
+        return isAbandonedAt(now)
+                || isLobbyOutdatedAt(now)
+                || (finished != null && !now.isBefore(finished.plus(KEPT_AFTER_END)));
     }
 
     /** L'instant où la partie pourra quitter la mémoire si rien ne change : celui à vérifier. */
@@ -237,8 +484,17 @@ public final class LiveGame {
         return finished != null ? finished.plus(KEPT_AFTER_END) : createdAt.plus(ABANDONED_AFTER);
     }
 
+    /** L'instant où une partie à code encore en salle d'attente ferme, quoi qu'il arrive. */
+    public Instant lobbyDeadline() {
+        return createdAt.plus(LOBBY_LIFETIME);
+    }
+
     private boolean isAbandonedAt(Instant now) {
-        return status == LiveGameStatus.LOBBY && players.isEmpty() && !now.isBefore(createdAt.plus(ABANDONED_AFTER));
+        return status == LiveGameStatus.LOBBY && isEmpty() && !now.isBefore(createdAt.plus(ABANDONED_AFTER));
+    }
+
+    private boolean isLobbyOutdatedAt(Instant now) {
+        return code != null && status == LiveGameStatus.LOBBY && !now.isBefore(lobbyDeadline());
     }
 
     /** L'état de la partie, figé : ce qui est diffusé aux joueurs. */
@@ -247,12 +503,25 @@ public final class LiveGame {
         List<PlayerView> views = players.values().stream()
                 .map(player -> new PlayerView(
                         player.userId(),
-                        player.displayName(),
+                        player.seat().displayName(),
                         player.userId().equals(hostId),
-                        current.containsKey(player.userId())))
+                        current.containsKey(player.userId()),
+                        player.seat().color()))
                 .toList();
         return new Snapshot(
-                id, groupId, subjectSlug, hostId, createdAt, status, views, currentRound(current), standings());
+                id,
+                groupId,
+                subjectSlugs.getFirst(),
+                hostId,
+                createdAt,
+                status,
+                views,
+                currentRound(current),
+                standings(),
+                subjectSlugs,
+                status == LiveGameStatus.LOBBY ? code : null,
+                settings,
+                rematchGameId);
     }
 
     /**
@@ -261,47 +530,91 @@ public final class LiveGame {
      */
     private List<Standing> standings() {
         int revealed = status == LiveGameStatus.QUESTION ? round : round + 1;
-        List<Score> scores = participants.entrySet().stream()
+        // Avant la deuxième correction, tout le monde était à zéro : il n'y a pas de place d'avant à comparer.
+        Map<UUID, Integer> ranksBefore = revealed >= 2 ? ranks(scores(revealed - 1)) : Map.of();
+        List<Score> scores = scores(revealed);
+        Map<UUID, Integer> ranks = ranks(scores);
+        return scores.stream()
+                .map(score -> new Standing(
+                        ranks.getOrDefault(score.userId(), scores.size()),
+                        score.userId(),
+                        score.seat().displayName(),
+                        score.points(),
+                        score.correct(),
+                        score.lastPoints(),
+                        score.seat().color(),
+                        ranksBefore.get(score.userId()),
+                        score.lastSpeedPoints(),
+                        score.lastAnswerMs(),
+                        score.averageAnswerMs()))
+                .toList();
+    }
+
+    /** Les scores de tous les participants sur les {@code revealed} premières questions, du meilleur au moins bon. */
+    private List<Score> scores(int revealed) {
+        return participants.entrySet().stream()
                 .map(participant -> score(participant.getKey(), participant.getValue(), revealed))
                 .sorted(Comparator.comparingInt(Score::points).reversed())
                 .toList();
-        List<Standing> standings = new ArrayList<>(scores.size());
-        for (int index = 0; index < scores.size(); index++) {
-            Score score = scores.get(index);
-            boolean tied = index > 0 && scores.get(index - 1).points() == score.points();
-            int rank = tied ? standings.get(index - 1).rank() : index + 1;
-            standings.add(new Standing(
-                    rank, score.userId(), score.displayName(), score.points(), score.correct(), score.lastPoints()));
+    }
+
+    /** Le rang de chacun, pour des scores déjà triés : les ex æquo partagent le leur. */
+    private static Map<UUID, Integer> ranks(List<Score> sorted) {
+        Map<UUID, Integer> ranks = new HashMap<>();
+        int rank = 0;
+        for (int index = 0; index < sorted.size(); index++) {
+            boolean tied = index > 0
+                    && sorted.get(index - 1).points() == sorted.get(index).points();
+            rank = tied ? rank : index + 1;
+            ranks.put(sorted.get(index).userId(), rank);
         }
-        return standings;
+        return ranks;
     }
 
     /** Les points d'un participant sur les {@code revealed} premières questions. */
-    private Score score(UUID userId, String displayName, int revealed) {
+    private Score score(UUID userId, Seat seat, int revealed) {
         int points = 0;
         int correct = 0;
         int last = 0;
+        int lastSpeed = 0;
+        Long lastAnswerMs = null;
+        long answerMs = 0;
+        int answered = 0;
         for (int index = 0; index < revealed; index++) {
             Answer answer = answers.get(index).get(userId);
-            int earned = answer == null ? 0 : pointsFor(index, answer);
-            points += earned;
-            correct += answer != null && answer.correct() ? 1 : 0;
-            last = earned;
+            if (answer == null) {
+                last = 0;
+                lastSpeed = 0;
+                lastAnswerMs = null;
+                continue;
+            }
+            Duration taken = Duration.between(askedAt.get(index), answer.answeredAt());
+            Duration allowed = requireTiming().question();
+            last = LiveScoring.points(answer.correct(), taken, allowed);
+            lastSpeed = LiveScoring.speedBonus(answer.correct(), taken, allowed);
+            lastAnswerMs = taken.toMillis();
+            points += last;
+            correct += answer.correct() ? 1 : 0;
+            answerMs += taken.toMillis();
+            answered++;
         }
-        return new Score(userId, displayName, points, correct, last);
-    }
-
-    private int pointsFor(int index, Answer answer) {
-        Duration taken = Duration.between(askedAt.get(index), answer.answeredAt());
-        return LiveScoring.points(answer.correct(), taken, requireTiming().question());
+        Long average = answered == 0 ? null : Long.valueOf(Math.round((double) answerMs / answered));
+        return new Score(userId, seat, points, correct, last, lastSpeed, lastAnswerMs, average);
     }
 
     private @Nullable Round currentRound(Map<UUID, Answer> current) {
         if (round < 0) {
             return null;
         }
+        LiveQuestion question = questions.get(round);
         int correct = (int) current.values().stream().filter(Answer::correct).count();
-        return new Round(round, questions.size(), questions.get(round), phaseEndsAt, current.size(), correct);
+        List<Integer> choiceCounts = IntStream.range(0, question.choices().size())
+                .map(choice -> (int) current.values().stream()
+                        .filter(answer -> answer.selected().contains(choice))
+                        .count())
+                .boxed()
+                .toList();
+        return new Round(round, questions.size(), question, phaseEndsAt, current.size(), correct, choiceCounts);
     }
 
     private void ask(int index, Instant now) {
@@ -333,37 +646,59 @@ public final class LiveGame {
         return rhythm;
     }
 
+    /** Ce qu'un joueur montre de lui dans la partie : son pseudo et la couleur de sa pastille. */
+    public record Seat(String displayName, PlayerColor color) {}
+
     /** @param connections les connexions ouvertes du joueur (onglets, appareils) */
-    private record Player(UUID userId, String displayName, Instant joinedAt, int connections) {
+    private record Player(UUID userId, Seat seat, Instant joinedAt, int connections) {
 
         Player withConnections(int count) {
-            return new Player(userId, displayName, joinedAt, count);
+            return new Player(userId, seat, joinedAt, count);
         }
     }
 
     /** La réponse d'un joueur à une question ; son instant mesure la rapidité. */
     private record Answer(Set<Integer> selected, boolean correct, Instant answeredAt) {}
 
-    private record Score(UUID userId, String displayName, int points, int correct, int lastPoints) {}
+    private record Score(
+            UUID userId,
+            Seat seat,
+            int points,
+            int correct,
+            int lastPoints,
+            int lastSpeedPoints,
+            @Nullable Long lastAnswerMs,
+            @Nullable Long averageAnswerMs) {}
 
     /**
-     * @param players dans l'ordre d'arrivée
+     * @param groupId le groupe de la partie ; {@code null} pour une partie à code
+     * @param subjectSlug le sujet de la partie, ou le premier si elle en mêle plusieurs
+     * @param players les joueurs connectés, dans l'ordre d'arrivée ; un hôte qui présente n'en est pas
      * @param round la question en cours, ou la dernière posée ; absente en salle d'attente
+     * @param subjectSlugs tous les sujets de la partie
+     * @param code le code d'une partie à code, tant qu'il vaut : en salle d'attente
+     * @param settings les réglages d'une partie à code ; {@code null} pour une partie de groupe
+     * @param rematchGameId la partie ouverte pour rejouer avec les mêmes joueurs, s'il y en a une
      */
     public record Snapshot(
             UUID id,
-            UUID groupId,
+            @Nullable UUID groupId,
             String subjectSlug,
             UUID hostId,
             Instant createdAt,
             LiveGameStatus status,
             List<PlayerView> players,
             @Nullable Round round,
-            List<Standing> standings) {
+            List<Standing> standings,
+            List<String> subjectSlugs,
+            @Nullable GameCode code,
+            @Nullable CodeGameSettings settings,
+            @Nullable UUID rematchGameId) {
 
         public Snapshot {
             players = List.copyOf(players);
             standings = List.copyOf(standings);
+            subjectSlugs = List.copyOf(subjectSlugs);
         }
     }
 
@@ -371,17 +706,40 @@ public final class LiveGame {
      * Une ligne du classement : un participant, présent ou parti.
      *
      * @param lastPoints les points gagnés à la dernière question corrigée
+     * @param previousRank sa place avant la dernière question corrigée, pour dire s'il monte ou descend ; {@code null}
+     *     tant qu'il n'y a pas eu deux corrections, et pour un classement relu depuis la base
+     * @param lastSpeedPoints la part de la rapidité dans {@code lastPoints}
+     * @param lastAnswerMs le temps mis à répondre à la dernière question corrigée ; {@code null} sans réponse
+     * @param averageAnswerMs son temps moyen par réponse donnée ; {@code null} s'il n'a répondu à rien
      */
-    public record Standing(int rank, UUID userId, String displayName, int score, int correctCount, int lastPoints) {}
+    public record Standing(
+            int rank,
+            UUID userId,
+            String displayName,
+            int score,
+            int correctCount,
+            int lastPoints,
+            PlayerColor color,
+            @Nullable Integer previousRank,
+            int lastSpeedPoints,
+            @Nullable Long lastAnswerMs,
+            @Nullable Long averageAnswerMs) {}
 
     /** @param answered vrai s'il a répondu à la question en cours */
-    public record PlayerView(UUID userId, String displayName, boolean host, boolean answered) {}
+    public record PlayerView(UUID userId, String displayName, boolean host, boolean answered, PlayerColor color) {
+
+        /** Un joueur d'une partie de groupe : il n'a pas choisi de couleur. */
+        public PlayerView(UUID userId, String displayName, boolean host, boolean answered) {
+            this(userId, displayName, host, answered, PlayerColor.DEFAULT);
+        }
+    }
 
     /**
      * @param index la position de la question, à partir de 0
      * @param endsAt la fin du chrono (question) ou de la correction (avant la suivante) ; absente une fois la partie
      *     finie
      * @param correctCount les bonnes réponses ; à ne montrer qu'à la correction
+     * @param choiceCounts pour chaque choix, les joueurs qui l'ont coché ; à ne montrer qu'à la correction
      */
     public record Round(
             int index,
@@ -389,5 +747,11 @@ public final class LiveGame {
             LiveQuestion question,
             @Nullable Instant endsAt,
             int answeredCount,
-            int correctCount) {}
+            int correctCount,
+            List<Integer> choiceCounts) {
+
+        public Round {
+            choiceCounts = List.copyOf(choiceCounts);
+        }
+    }
 }

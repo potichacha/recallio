@@ -4,6 +4,7 @@ import com.recallio.platform.domain.ConflictException;
 import com.recallio.platform.domain.DomainException;
 import com.recallio.platform.domain.ForbiddenException;
 import com.recallio.platform.domain.ResourceNotFoundException;
+import com.recallio.platform.domain.TooManyRequestsException;
 import java.util.UUID;
 
 /** Les refus du module live, chacun avec son code d'erreur stable. */
@@ -11,13 +12,16 @@ public final class LiveExceptions {
 
     private LiveExceptions() {}
 
-    /** La partie n'existe pas (ou plus), ou appartient à un groupe dont l'appelant n'est pas membre. */
+    /**
+     * La partie n'existe pas (ou plus), appartient à un groupe dont l'appelant n'est pas membre, ou est une partie à code
+     * qu'il n'a pas rejointe.
+     */
     public static final class LiveGameNotFoundException extends ResourceNotFoundException {
 
         public static final String CODE = "live.game-not-found";
 
         public LiveGameNotFoundException(UUID gameId) {
-            super(CODE, "Aucune partie live " + gameId + " dans tes groupes.");
+            super(CODE, "Aucune partie " + gameId + " parmi celles que tu peux rejoindre.");
         }
     }
 
@@ -55,7 +59,7 @@ public final class LiveExceptions {
         public static final String CODE = "live.host-only";
 
         public HostOnlyException() {
-            super(CODE, "Seul l'hôte de la partie peut la démarrer.");
+            super(CODE, "Seul l'hôte de la partie peut faire cela.");
         }
     }
 
@@ -98,6 +102,16 @@ public final class LiveExceptions {
                             + " au moins "
                             + minimum + " pour une partie.");
         }
+
+        private NotEnoughQuestionsException(String detail) {
+            super(CODE, detail);
+        }
+
+        /** Pour une partie à code : ses sujets, ensemble, n'ont pas de quoi faire une partie. */
+        public static NotEnoughQuestionsException inSubjects(int available, int minimum) {
+            return new NotEnoughQuestionsException("Les sujets choisis ne comptent que " + available
+                    + " questions à choix ; il en faut au moins " + minimum + " pour une partie.");
+        }
     }
 
     /** Une partie porte sur l'un des sujets choisis pour le groupe (ADR 0017). */
@@ -107,6 +121,78 @@ public final class LiveExceptions {
 
         public SubjectNotInGroupException(String subjectSlug) {
             super(CODE, "Le sujet « " + subjectSlug + " » ne fait pas partie des sujets du groupe.");
+        }
+    }
+
+    /**
+     * Le code ne mène à aucune salle d'attente (ADR 0080) : inconnu, mal formé, expiré, ou d'une partie déjà commencée.
+     * La même réponse dans tous les cas : elle ne dit pas lequel.
+     */
+    public static final class GameCodeUnknownException extends ResourceNotFoundException {
+
+        public static final String CODE = "live.game-code-unknown";
+
+        public GameCodeUnknownException() {
+            super(CODE, "Ce code ne mène à aucune partie ouverte. Vérifie-le avec la personne qui t'invite.");
+        }
+    }
+
+    /** Trop de codes ratés : le compte attend la fin de sa fenêtre, même avec un bon code (ADR 0080). */
+    public static final class TooManyCodeAttemptsException extends TooManyRequestsException {
+
+        public static final String CODE = "live.too-many-code-attempts";
+
+        public TooManyCodeAttemptsException() {
+            super(CODE, "Tu as essayé trop de codes. Réessaie dans quelques minutes.");
+        }
+    }
+
+    /** Un compte n'ouvre que quelques parties à code à la fois (ADR 0080). */
+    public static final class TooManyHostedGamesException extends ConflictException {
+
+        public static final String CODE = "live.too-many-hosted-games";
+
+        public TooManyHostedGamesException(int limit) {
+            super(CODE, "Tu as déjà " + limit + " parties ouvertes : termine-en une avant d'en créer une autre.");
+        }
+    }
+
+    /** Une partie à code porte sur des sujets publiés : tous ses joueurs doivent pouvoir les voir. */
+    public static final class SubjectNotAvailableException extends DomainException {
+
+        public static final String CODE = "live.subject-not-available";
+
+        public SubjectNotAvailableException(String subjectSlug) {
+            super(CODE, "Le sujet « " + subjectSlug + " » n'existe pas, ou n'est pas encore publié.");
+        }
+    }
+
+    /** Les réglages et la revanche n'existent que pour une partie à code : celle d'un groupe suit son groupe. */
+    public static final class NotACodeGameException extends DomainException {
+
+        public static final String CODE = "live.not-a-code-game";
+
+        public NotACodeGameException() {
+            super(CODE, "Cette partie est celle d'un groupe : ses réglages sont ceux du groupe.");
+        }
+    }
+
+    public static final class GameNotFinishedException extends ConflictException {
+
+        public static final String CODE = "live.game-not-finished";
+
+        public GameNotFinishedException() {
+            super(CODE, "La partie n'est pas terminée : tu pourras rejouer une fois le classement affiché.");
+        }
+    }
+
+    /** Un hôte qui présente ne joue pas : sans personne d'autre, il n'y a pas de partie. */
+    public static final class NoPlayersException extends ConflictException {
+
+        public static final String CODE = "live.no-players";
+
+        public NoPlayersException() {
+            super(CODE, "Personne n'a encore rejoint la partie : attends un joueur, ou joue toi-même.");
         }
     }
 }

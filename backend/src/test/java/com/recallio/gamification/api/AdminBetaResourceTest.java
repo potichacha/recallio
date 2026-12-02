@@ -430,6 +430,7 @@ class AdminBetaResourceTest {
         dailyChallenge(userId, cardId, at, today);
         duel(userId, at);
         liveGame(userId, groupId, at);
+        codeGame(userId, at);
         sql("""
                 insert into quest_progress (user_id, quest, period_start, progress, completed_at)
                 values (:userId, 'BETA', :day, 1, :at)
@@ -566,6 +567,28 @@ class AdminBetaResourceTest {
                 .setParameter("id", duelId)
                 .setParameter("userId", userId)
                 .setParameter("at", at)
+                .executeUpdate();
+    }
+
+    /** Une partie à code (ADR 0080) : sans groupe, c'est ce qui la distingue d'une partie live de groupe. */
+    private void codeGame(UUID userId, Instant at) {
+        UUID gameId = UUID.randomUUID();
+        sql("""
+                insert into live_game (id, subject_slug, host_id, started_at, finished_at, question_count)
+                values (:id, :subject, :userId, :at, :at, 5)
+                """)
+                .setParameter("id", gameId)
+                .setParameter("subject", SUBJECT)
+                .setParameter("userId", userId)
+                .setParameter("at", at)
+                .executeUpdate();
+        sql("""
+                insert into live_game_player (game_id, user_id, display_name, rank, score, correct_count)
+                values (:id, :userId, :name, 1, 100, 5)
+                """)
+                .setParameter("id", gameId)
+                .setParameter("userId", userId)
+                .setParameter("name", DISPLAY_NAME)
                 .executeUpdate();
     }
 

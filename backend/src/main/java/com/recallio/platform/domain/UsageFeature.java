@@ -21,8 +21,10 @@ public enum UsageFeature {
     DAILY_CHALLENGE(true),
     /** Un duel classé ouvert ou rejoint. */
     RANKED_DUEL(true),
-    /** Une partie live jouée jusqu'au bout. */
+    /** Une partie live d'un groupe jouée jusqu'au bout. */
     LIVE_GAME(true),
+    /** Une partie à code jouée jusqu'au bout (ADR 0080). */
+    CODE_GAME(true),
     /** Une carte d'un défi de groupe reçue. */
     GROUP_CHALLENGE(true),
     /** Une quête du jour ou de la semaine terminée. */

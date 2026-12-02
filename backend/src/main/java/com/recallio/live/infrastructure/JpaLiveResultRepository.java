@@ -3,8 +3,10 @@ package com.recallio.live.infrastructure;
 import com.recallio.live.domain.LiveGame.Standing;
 import com.recallio.live.domain.LiveGameResult;
 import com.recallio.live.domain.LiveResultRepository;
+import com.recallio.live.domain.PlayerColor;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.Query;
 import jakarta.transaction.Transactional;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -15,7 +17,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/** Requêtes natives : un résultat s'écrit une fois, en bloc, et se relit tel quel. */
+/**
+ * Requêtes natives : un résultat s'écrit une fois, en bloc, et se relit tel quel. La couleur d'un joueur et ses temps de
+ * réponse ne sont pas gardés : ils ne servent qu'à l'écran de fin, lu depuis la partie en mémoire.
+ */
 @ApplicationScoped
 public class JpaLiveResultRepository implements LiveResultRepository {
 
@@ -28,20 +33,28 @@ public class JpaLiveResultRepository implements LiveResultRepository {
     @Override
     @Transactional
     public void save(LiveGameResult result) {
-        int inserted = entityManager
-                .createNativeQuery("""
-                        insert into live_game (id, group_id, subject_slug, host_id, started_at, finished_at, question_count)
-                        values (:id, :groupId, :subject, :hostId, :startedAt, :finishedAt, :questionCount)
+        // Une partie à code n'a pas de groupe : la colonne est omise plutôt que liée à une valeur nulle sans type.
+        UUID groupId = result.groupId();
+        Query insert = entityManager
+                .createNativeQuery(
+                        """
+                        insert into live_game
+                            (id, %s subject_slug, subject_slugs, host_id, started_at, finished_at, question_count)
+                        values
+                            (:id, %s :subject, cast(:subjects as text[]), :hostId, :startedAt, :finishedAt, :questionCount)
                         on conflict do nothing
-                        """)
+                        """.formatted(groupId == null ? "" : "group_id,", groupId == null ? "" : ":groupId,"))
                 .setParameter("id", result.gameId())
-                .setParameter("groupId", result.groupId())
                 .setParameter("subject", result.subjectSlug())
+                .setParameter("subjects", result.subjectSlugs().toArray(String[]::new))
                 .setParameter("hostId", result.hostId())
                 .setParameter("startedAt", result.startedAt())
                 .setParameter("finishedAt", result.finishedAt())
-                .setParameter("questionCount", result.questionCount())
-                .executeUpdate();
+                .setParameter("questionCount", result.questionCount());
+        if (groupId != null) {
+            insert.setParameter("groupId", groupId);
+        }
+        int inserted = insert.executeUpdate();
         if (inserted == 0) {
             return;
         }
@@ -66,7 +79,7 @@ public class JpaLiveResultRepository implements LiveResultRepository {
     public List<LiveGameResult> recentOfGroup(UUID groupId, int limit) {
         List<?> games = entityManager
                 .createNativeQuery("""
-                        select id, subject_slug, host_id, started_at, finished_at, question_count
+                        select id, subject_slug, host_id, started_at, finished_at, question_count, subject_slugs
                         from live_game
                         where group_id = :groupId
                         order by finished_at desc, id
@@ -90,7 +103,8 @@ public class JpaLiveResultRepository implements LiveResultRepository {
                         instant(row[3]),
                         instant(row[4]),
                         ((Number) row[5]).intValue(),
-                        standings.getOrDefault((UUID) row[0], List.of())))
+                        standings.getOrDefault((UUID) row[0], List.of()),
+                        subjects(row[6], (String) row[1])))
                 .toList();
     }
 
@@ -114,9 +128,20 @@ public class JpaLiveResultRepository implements LiveResultRepository {
                             (String) columns[2],
                             ((Number) columns[4]).intValue(),
                             ((Number) columns[5]).intValue(),
-                            0));
+                            0,
+                            PlayerColor.DEFAULT,
+                            null,
+                            0,
+                            null,
+                            null));
         }
         return byGame;
+    }
+
+    /** Les sujets de la partie ; une ligne écrite avant la colonne n'a que son sujet (ADR 0080). */
+    private static List<String> subjects(Object column, String subjectSlug) {
+        List<String> slugs = column instanceof String[] array ? List.of(array) : List.of();
+        return slugs.isEmpty() ? List.of(subjectSlug) : slugs;
     }
 
     /** Selon le pilote, une colonne {@code timestamptz} arrive en {@link Instant}, {@link OffsetDateTime} ou {@link Timestamp}. */

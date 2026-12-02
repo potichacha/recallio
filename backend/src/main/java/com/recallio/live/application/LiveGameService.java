@@ -2,6 +2,7 @@ package com.recallio.live.application;
 
 import com.recallio.group.GroupMembers;
 import com.recallio.group.GroupReviewScopes;
+import com.recallio.live.domain.CodeGameSettings;
 import com.recallio.live.domain.LiveExceptions.LiveGameAlreadyOpenException;
 import com.recallio.live.domain.LiveExceptions.LiveGameNotFoundException;
 import com.recallio.live.domain.LiveExceptions.SubjectNotInGroupException;
@@ -13,12 +14,14 @@ import com.recallio.live.domain.LiveGameResult;
 import com.recallio.live.domain.LiveGameStatus;
 import com.recallio.live.domain.LiveQuestion;
 import com.recallio.live.domain.LiveResultRepository;
+import com.recallio.live.domain.LiveTiming;
 import com.recallio.platform.domain.IdGenerator;
 import com.recallio.platform.domain.ResourceNotFoundException;
 import com.recallio.user.UserDirectory;
 import com.recallio.user.UserRef;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -27,10 +30,13 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Les parties live d'un groupe (CLAUDE.md, section 6.5 ; ADR 0021 et 0022) : tout membre en lance une sur un sujet du
- * groupe, les membres la rejoignent, l'hôte la démarre. Chaque changement est diffusé aux joueurs ({@link
- * LiveGameEvents}), et chaque étape programme son propre réveil ({@link LiveScheduler}). Une partie d'un groupe dont
- * l'appelant n'est pas membre répond 404.
+ * Les parties live (CLAUDE.md, section 6.5 ; ADR 0021 et 0022) : ouvrir celle d'un groupe, puis, pour toute partie, la
+ * rejoindre, la démarrer, y répondre. Une partie à code s'ouvre et se règle par {@link CodeGameService} (ADR 0080), et se
+ * joue ici, comme celle d'un groupe. Chaque changement est diffusé aux joueurs ({@link LiveGameEvents}), et chaque étape
+ * programme son propre réveil ({@link LiveScheduler}).
+ *
+ * <p>Qui n'a pas le droit de voir une partie reçoit 404 : pour celle d'un groupe, qui n'en est pas membre ; pour une
+ * partie à code, qui n'y a pas sa place, faute d'avoir donné le bon code.
  *
  * <p>Pas de transaction ici : les parties vivent en mémoire, et les modules lus (group, user, content) ouvrent les leurs.
  * Le réveil d'une partie s'exécute sur la boucle d'événements, sans rien qui bloque.
@@ -39,7 +45,7 @@ import org.jspecify.annotations.Nullable;
 public class LiveGameService {
 
     /** Un membre dont le profil a disparu reste affiché, sans nom. */
-    private static final String UNKNOWN_PLAYER = "Joueur";
+    static final String UNKNOWN_PLAYER = "Joueur";
 
     /** Le groupe montre ses dernières parties ; les plus anciennes n'ont plus d'intérêt. */
     static final int RECENT_RESULTS = 5;
@@ -127,7 +133,10 @@ public class LiveGameService {
     /** Une connexion de l'utilisateur à la partie ; il la rejoint où elle en est. */
     public Snapshot join(UserRef user, UUID gameId) {
         LiveGame game = visibleGame(user, gameId);
-        String name = users.displayNames(List.of(user.id())).getOrDefault(user.id(), UNKNOWN_PLAYER);
+        // Dans une partie à code, le pseudo est celui de la place : le profil n'est pas lu.
+        String name = game.isCodeGame()
+                ? UNKNOWN_PLAYER
+                : users.displayNames(List.of(user.id())).getOrDefault(user.id(), UNKNOWN_PLAYER);
         Instant before = game.phaseEndsAt();
         return changed(game, before, game.join(user.id(), name, clock.instant()));
     }
@@ -145,13 +154,31 @@ public class LiveGameService {
         });
     }
 
-    /** L'hôte démarre la partie : les questions sont tirées, la première est posée à tous. */
+    /**
+     * L'hôte démarre la partie : les questions sont tirées, la première est posée à tous. Le code d'une partie à code
+     * cesse de valoir.
+     */
     public Snapshot start(UserRef user, UUID gameId) {
         LiveGame game = visibleGame(user, gameId);
-        Set<String> themes = groupScopes.of(user, game.groupId()).themeSlugs();
-        List<LiveQuestion> questions = draw.draw(game.subjectSlug(), themes);
+        CodeGameSettings settings = game.settings();
+        UUID groupId = game.groupId();
+        List<LiveQuestion> questions;
+        LiveTiming timing;
+        if (groupId != null) {
+            Set<String> themes = groupScopes.of(user, groupId).themeSlugs();
+            questions = draw.draw(game.subjectSlug(), themes);
+            timing = config.timing();
+        } else if (settings != null) {
+            questions = draw.draw(settings);
+            timing = new LiveTiming(
+                    Duration.ofSeconds(settings.questionSeconds()),
+                    config.timing().reveal());
+        } else {
+            throw new IllegalStateException("La partie " + gameId + " n'a ni groupe ni réglages");
+        }
         Instant before = game.phaseEndsAt();
-        Snapshot started = changed(game, before, game.start(user.id(), questions, config.timing(), clock.instant()));
+        Snapshot started = changed(game, before, game.start(user.id(), questions, timing, clock.instant()));
+        games.releaseCode(game);
         metrics.gameStarted();
         return started;
     }
@@ -163,6 +190,13 @@ public class LiveGameService {
         Snapshot answered = changed(game, before, game.answer(user.id(), questionIndex, selected, clock.instant()));
         metrics.answerReceived();
         return answered;
+    }
+
+    /** L'hôte passe à la réponse sans attendre la fin du chrono (ADR 0080). */
+    public Snapshot skipToReveal(UserRef user, UUID gameId) {
+        LiveGame game = visibleGame(user, gameId);
+        Instant before = game.phaseEndsAt();
+        return changed(game, before, game.skipToReveal(user.id(), clock.instant()));
     }
 
     /**
@@ -191,7 +225,7 @@ public class LiveGameService {
      * Diffuse le nouvel état et, si l'échéance a changé (nouvelle étape), programme le réveil correspondant : une réponse
      * ou une arrivée ne multiplie pas les minuteurs.
      */
-    private Snapshot changed(LiveGame game, @Nullable Instant endsBefore, Snapshot snapshot) {
+    Snapshot changed(LiveGame game, @Nullable Instant endsBefore, Snapshot snapshot) {
         events.changed(snapshot);
         Instant endsAt = game.phaseEndsAt();
         if (endsAt != null && !endsAt.equals(endsBefore)) {
@@ -200,10 +234,22 @@ public class LiveGameService {
         return snapshot;
     }
 
-    private LiveGame visibleGame(UserRef user, UUID gameId) {
+    /**
+     * La partie, si l'utilisateur a le droit de la voir.
+     *
+     * @throws LiveGameNotFoundException sinon, sans dire si elle existe
+     */
+    LiveGame visibleGame(UserRef user, UUID gameId) {
         LiveGame game = games.findById(gameId).orElseThrow(() -> new LiveGameNotFoundException(gameId));
+        UUID groupId = game.groupId();
+        if (groupId == null) {
+            if (!game.hasSeat(user.id())) {
+                throw new LiveGameNotFoundException(gameId);
+            }
+            return game;
+        }
         try {
-            members.requireMember(user, game.groupId());
+            members.requireMember(user, groupId);
         } catch (ResourceNotFoundException e) {
             throw new LiveGameNotFoundException(gameId);
         }
@@ -214,14 +260,30 @@ public class LiveGameService {
      * Une partie quitte la mémoire d'elle-même : salle jamais rejointe, ou partie finie depuis un moment, même si des
      * onglets restent ouverts (ADR 0024).
      */
-    private void scheduleExpiryCheck(LiveGame game) {
+    void scheduleExpiryCheck(LiveGame game) {
         UUID gameId = game.id();
         scheduler.wakeUpAt(game.expiryCheckAt(), () -> expireIfDue(gameId));
     }
 
-    /** Sur la boucle d'événements : rien qui bloque. */
+    /** Une salle d'attente à code ferme à son échéance, même occupée (ADR 0080) : la vérification de ce moment-là. */
+    void scheduleLobbyDeadline(LiveGame game) {
+        UUID gameId = game.id();
+        scheduler.wakeUpAt(game.lobbyDeadline(), () -> expireIfDue(gameId));
+    }
+
+    /**
+     * Sur la boucle d'événements : rien qui bloque. Une salle d'attente qui ferme avec du monde dedans prévient ses
+     * connexions ; une partie finie s'efface sans bruit, son classement reste à l'écran.
+     */
     void expireIfDue(UUID gameId) {
-        games.findById(gameId).filter(game -> game.isExpiredAt(clock.instant())).ifPresent(games::remove);
+        games.findById(gameId).filter(game -> game.isExpiredAt(clock.instant())).ifPresent(game -> {
+            boolean waiting = game.snapshot().status() == LiveGameStatus.LOBBY && !game.isEmpty();
+            games.remove(game);
+            if (waiting) {
+                events.closed(gameId);
+                metrics.lobbyExpired();
+            }
+        });
     }
 
     private void closeIfOver(UUID groupId, Instant now) {
