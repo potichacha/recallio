@@ -86,6 +86,9 @@ export const accountPages: RouteObject[] = [
     ...page(() => import('./challenges/ChallengePage'), 'ChallengePage'),
   },
   { path: 'live/:gameId', ...page(() => import('./live/LivePage'), 'LivePage') },
+  // Les parties à code (ADR 0080), sous la porte « Jouer » : en créer une, ou en rejoindre une par ses six chiffres.
+  { path: 'play/new', ...page(() => import('./play/NewCodeGamePage'), 'NewCodeGamePage') },
+  { path: 'play/join', ...page(() => import('./play/JoinCodeGamePage'), 'JoinCodeGamePage') },
   { path: 'join/:token', ...page(() => import('./groups/JoinPage'), 'JoinPage') },
   { path: 'welcome', ...page(() => import('./pages/WelcomePage'), 'WelcomePage') },
   { path: 'profile/:section?', ...page(() => import('./pages/ProfilePage'), 'ProfilePage') },

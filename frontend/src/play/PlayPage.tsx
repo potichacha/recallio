@@ -1,8 +1,11 @@
 import { CaretRight, Trophy, UsersThree, type Icon } from '@phosphor-icons/react'
 import { Link } from 'react-router'
+import { button } from '../components/ui/button'
 import { card } from '../components/ui/card'
 import { DoorBanner } from '../components/ui/DoorBanner'
+import { heading } from '../components/ui/typography'
 import { DailyChallengeSection } from '../daily/DailyChallengeLinks'
+import { JOIN_GAME_PATH, NEW_GAME_PATH } from './codeGameSettings'
 
 const GAMES: { to: string; icon: Icon; title: string; detail: string }[] = [
   {
@@ -20,17 +23,40 @@ const GAMES: { to: string; icon: Icon; title: string; detail: string }[] = [
 ]
 
 /**
- * Jouer (ADR 0077, après l'ADR 0052) : ce qui se joue contre les autres, le classé et les groupes, et le défi du jour,
- * le même pour tous (ADR 0067). Les parties à code arrivent à l'étape 7 de la refonte.
+ * Jouer (ADR 0077, après l'ADR 0052) : ce qui se joue contre les autres. D'abord les parties à code (ADR 0080), que
+ * l'on crée ou que l'on rejoint par six chiffres ; puis le classé et les groupes, et le défi du jour, le même pour tous
+ * (ADR 0067).
  */
 export function PlayPage() {
   return (
     <section className="flex flex-col gap-6">
       <DoorBanner door="play" eyebrow="Jouer" title="Mesure-toi aux autres">
         <p className="max-w-xs text-[0.9375rem] leading-[1.4] font-bold">
-          Le défi du jour, des duels classés, et ton équipe.
+          Une partie entre amis, le défi du jour, des duels classés, et ton équipe.
         </p>
       </DoorBanner>
+      <section aria-labelledby="code-games-title" className={`flex flex-col gap-3 ${card()}`}>
+        <div>
+          <h2 id="code-games-title" className={heading({ size: 'md' })}>
+            Une partie à plusieurs
+          </h2>
+          <p className="mt-1 text-[0.9375rem] leading-snug font-bold text-ink-muted">
+            Les mêmes questions pour tous, un chrono, un classement. On rejoint avec un code à six
+            chiffres.
+          </p>
+        </div>
+        <div className="flex flex-col gap-2.5 sm:flex-row">
+          <Link to={NEW_GAME_PATH} className={`flex-1 ${button({ variant: 'ink', size: 'lg' })}`}>
+            Créer une partie
+          </Link>
+          <Link
+            to={JOIN_GAME_PATH}
+            className={`flex-1 ${button({ variant: 'secondary', size: 'lg' })}`}
+          >
+            Rejoindre avec un code
+          </Link>
+        </div>
+      </section>
       <ul className="grid gap-3 sm:grid-cols-2">
         {GAMES.map(({ to, icon: GameIcon, title, detail }) => (
           <li key={to}>

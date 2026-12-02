@@ -8,6 +8,7 @@
  * @param url l'adresse à ouvrir pour en savoir plus
  * @param text le texte partagé, quand il doit dire autre chose que l'exploit : le défi du jour invite à jouer
  * @param marks des marques à droite de l'exploit, une par question : réussie ou non, sans dire la réponse (ADR 0067)
+ * @param image une image propre à la carte, à la place du dessin ordinaire : le classement d'une partie (ADR 0080)
  */
 export type ShareCard = {
   kicker: string
@@ -16,6 +17,7 @@ export type ShareCard = {
   url: string
   text?: string
   marks?: boolean[]
+  image?: { width: number; height: number; draw: (context: CanvasRenderingContext2D) => void }
 }
 
 export const SHARE_WIDTH = 1200
@@ -125,10 +127,11 @@ function drawMarks(context: CanvasRenderingContext2D, marks: boolean[]): number 
 /** L'image de la carte en PNG ; `null` si le navigateur ne sait pas dessiner (un environnement de test, par exemple). */
 export function shareCardImage(card: ShareCard): Promise<Blob | null> {
   const canvas = document.createElement('canvas')
-  canvas.width = SHARE_WIDTH
-  canvas.height = SHARE_HEIGHT
+  canvas.width = card.image?.width ?? SHARE_WIDTH
+  canvas.height = card.image?.height ?? SHARE_HEIGHT
   const context = canvas.getContext('2d')
   if (!context) return Promise.resolve(null)
-  drawShareCard(context, card)
+  if (card.image) card.image.draw(context)
+  else drawShareCard(context, card)
   return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'))
 }
