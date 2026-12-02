@@ -11,7 +11,10 @@ export const DESTINATIONS: { to: string; label: string; icon: Icon }[] = [
   { to: '/play', label: 'Jouer', icon: Trophy },
 ]
 
-/** Les pages d'un sujet rangées sous « S'entraîner » : l'entraînement d'une notion, l'examen blanc, le carnet. */
+/**
+ * Les pages d'un sujet rangées sous « S'entraîner » : l'entraînement d'une notion, l'examen blanc, le carnet. L'écran
+ * « Plus » y est aussi, puisqu'il lève la limite de la révision intensive (ADR 0079).
+ */
 const PRACTICE_IN_SUBJECT = /^\/subjects\/[^/]+\/(practice|exam|mistakes)(\/|$)/
 const PLAY_PAGES = ['/play', '/daily', '/ranked', '/groups', '/challenges', '/live', '/join']
 /** Le catalogue, le cours, le Tour, le test de niveau et les révisions du jour sont sous « Apprendre ». */
@@ -26,7 +29,7 @@ const under = (path: string, pages: string[]) =>
  */
 export function destinationOf(path: string): string | undefined {
   if (path === '/' || under(path, ['/progress'])) return '/'
-  if (under(path, ['/practice']) || PRACTICE_IN_SUBJECT.test(path)) return '/practice'
+  if (under(path, ['/practice', '/plus']) || PRACTICE_IN_SUBJECT.test(path)) return '/practice'
   if (under(path, PLAY_PAGES)) return '/play'
   if (under(path, LEARN_PAGES)) return '/learn'
   return undefined

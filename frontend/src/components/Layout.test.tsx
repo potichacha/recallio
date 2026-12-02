@@ -125,6 +125,9 @@ describe('Layout', () => {
     ['/subjects/java/exam', '/practice'],
     ['/subjects/java/mistakes', '/practice'],
     ['/subjects/java/practice/fonctions', '/practice'],
+    // « Plus » lève la limite de la révision intensive (ADR 0079) : il est rangé sous la même porte.
+    ['/plus', '/practice'],
+    ['/plus/code', '/practice'],
     ['/play', '/play'],
     ['/daily/java', '/play'],
     ['/ranked/duels/1', '/play'],

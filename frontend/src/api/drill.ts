@@ -13,13 +13,16 @@ export type DrillUsage = components['schemas']['DrillUsage']
 /** Le code du 403 d'une réponse de trop, pour un compte sans Plus (ADR 0079). */
 export const DRILL_DAILY_LIMIT_REACHED = 'review.drill-daily-limit-reached'
 
+/** La clé du compteur du jour : utiliser un code « Plus » le fait relire (ADR 0079). */
+export const DRILL_USAGE_KEY = ['drill-usage']
+
 /** Ce qui fixe le tirage d'une séance (ADR 0078) : ses sujets, le poste visé, et la graine tirée à son départ. */
 export type DrillDraw = { subjects: string[]; level: DrillLevel; seed: number }
 
 /** Ce qu'il reste aujourd'hui sans Plus (ADR 0079) : `dailyLimit` et `remaining` sont absents avec Plus. */
 export function useDrillUsage() {
   return useQuery({
-    queryKey: ['drill-usage'],
+    queryKey: DRILL_USAGE_KEY,
     // Chaque visite des réglages relit le compteur : une séance vient peut-être de le faire avancer.
     staleTime: 0,
     queryFn: async () => {

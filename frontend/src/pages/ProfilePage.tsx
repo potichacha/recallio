@@ -13,6 +13,7 @@ import {
   type Profile,
 } from '../api/profile'
 import { useSession } from '../auth/session'
+import { PlusProfileLine } from '../plus/PlusProfileLine'
 import { AccountDataSection } from '../components/AccountDataSection'
 import { AchievementList } from '../components/AchievementList'
 import { FeedbackSettingsForm } from '../components/FeedbackSettingsForm'
@@ -221,17 +222,30 @@ export function ProfilePage() {
           {profile.data.roles.includes('admin') && (
             <p className="flex flex-wrap gap-x-3 text-sm text-ink-muted">
               Tu es administrateur :
-              <Link to="/admin/reports" className="font-medium text-brand-strong hover:underline">
+              <Link
+                to="/admin/reports"
+                className="py-1 font-medium text-brand-strong hover:underline"
+              >
                 Signalements à traiter
               </Link>
-              <Link to="/admin/retention" className="font-medium text-brand-strong hover:underline">
+              <Link
+                to="/admin/retention"
+                className="py-1 font-medium text-brand-strong hover:underline"
+              >
                 Rétention et parcours
               </Link>
-              <Link to="/admin/beta" className="font-medium text-brand-strong hover:underline">
+              <Link to="/admin/beta" className="py-1 font-medium text-brand-strong hover:underline">
                 Bêta
+              </Link>
+              <Link
+                to="/admin/access-codes"
+                className="py-1 font-medium text-brand-strong hover:underline"
+              >
+                Codes d’accès
               </Link>
             </p>
           )}
+          <PlusProfileLine />
           <ProfileForm profile={profile.data} />
           <PublicProfileForm />
           <AchievementList />
