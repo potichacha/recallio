@@ -1,8 +1,11 @@
+import { Link } from 'react-router'
 import { Rico } from '../components/Rico'
+import { DRILL_PATH, PLUS_LINK, PLUS_PATH, type PlusOrigin } from '../plus/plusPath'
 
 /**
  * Le mur de la révision intensive (ADR 0079) : sans Plus, un compte fait corriger un nombre borné de réponses par jour,
- * le sien, dans son fuseau. Rico dit que c'est fini pour aujourd'hui, et que ça repart demain.
+ * le sien, dans son fuseau. Rico dit que c'est fini pour aujourd'hui, que ça repart demain, et que Plus lève la limite :
+ * le lien mène à l'écran « Plus », d'où l'on revient à la révision intensive.
  *
  * @param dailyLimit le nombre de réponses par jour ; absent si l'écran ne l'a pas lu
  */
@@ -22,7 +25,13 @@ export function DrillLimit({ dailyLimit }: { dailyLimit?: number | null }) {
         <p className="text-[0.9375rem] font-bold text-ink-soft">
           Ça repart demain : ton compteur revient à zéro à minuit.
         </p>
-        {/* Étape 9 de la refonte (ADR 0077) : ici, le lien « Illimité avec Plus », vers l'écran « Plus ». */}
+        <Link
+          to={PLUS_PATH}
+          state={{ from: DRILL_PATH } satisfies PlusOrigin}
+          className={`flex min-h-11 items-center self-start ${PLUS_LINK}`}
+        >
+          Illimité avec Plus
+        </Link>
       </div>
     </div>
   )
