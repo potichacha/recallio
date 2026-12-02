@@ -40,6 +40,8 @@ const MEMBER_PAGES = [
   '/subjects/java/course',
   '/subjects/java/mistakes',
   '/play',
+  '/play/new',
+  '/play/join',
   '/ranked',
   '/groups',
 ]

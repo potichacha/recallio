@@ -69,6 +69,13 @@ const PAIRS: [string, string, number][] = [
     `live-${tile}`,
     TEXT,
   ]),
+  // Une partie à code (ADR 0080) : la pastille de chaque couleur de joueur et son initiale, le classement final sur
+  // son fond, ses lignes sous le podium et les marches de celui-ci.
+  ['surface', 'player-orange', TEXT],
+  ['surface', 'danger', TEXT],
+  ['on-hero', 'hero-press', TEXT],
+  ['on-sun', 'on-hero-muted', TEXT],
+  ['on-sun', 'white', TEXT],
   ['on-success', 'success', TEXT],
   ['on-success', 'success-strong', TEXT],
   ...STATES.flatMap((state) =>

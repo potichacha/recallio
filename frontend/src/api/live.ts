@@ -98,13 +98,107 @@ export function useAnswerLiveQuestion(gameId: string) {
   })
 }
 
-/** Codes de fermeture envoyés par le serveur quand il refuse la connexion (ADR 0021). */
-export const LIVE_CLOSE = { NOT_FOUND: 4404, CONFLICT: 4409 } as const
+export type CodeGameSettingsRequest = components['schemas']['CodeGameSettingsRequest']
+export type CodeGameLookup = components['schemas']['CodeGameLookup']
+export type PlayerColor = components['schemas']['PlayerColor']
 
+/** Ouvre une partie à code dont l'utilisateur est l'hôte (ADR 0080) : elle attend ses joueurs, avec son code. */
+export function useOpenCodeGame() {
+  return useMutation({
+    mutationFn: async (settings: CodeGameSettingsRequest) => {
+      const { data, error, response } = await api.POST('/api/v1/code-games', { body: { settings } })
+      if (data === undefined) throw ApiError.from(response, error)
+      return data
+    },
+  })
+}
+
+/**
+ * Ce qu'un code désigne, sans rejoindre la partie. Un code n'est demandé qu'une fois : un code raté compte parmi les
+ * essais du compte (ADR 0080), et le redemander en gaspillerait un autre.
+ *
+ * @param code les six chiffres, ou rien tant que la saisie est incomplète
+ */
+export function useCodeGameLookup(code: string | undefined) {
+  return useQuery({
+    queryKey: ['code-games', 'lookups', code],
+    enabled: code !== undefined,
+    retry: false,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    queryFn: async () => {
+      const { data, error, response } = await api.POST('/api/v1/code-games/lookups', {
+        body: { code: code ?? '' },
+      })
+      if (data === undefined) throw ApiError.from(response, error)
+      return data
+    },
+  })
+}
+
+/** Prend une place dans la partie de ce code, avec un pseudo et une couleur. */
+export function useJoinCodeGame() {
+  return useMutation({
+    mutationFn: async (join: { code: string; displayName?: string; color?: PlayerColor }) => {
+      const { data, error, response } = await api.POST('/api/v1/code-games/joins', { body: join })
+      if (data === undefined) throw ApiError.from(response, error)
+      return data
+    },
+  })
+}
+
+/** L'hôte change les réglages en salle d'attente ; le nouvel état arrive aussi par le WebSocket, à tous. */
+export function useUpdateCodeGameSettings(gameId: string) {
+  return useMutation({
+    mutationFn: async (settings: CodeGameSettingsRequest) => {
+      const { data, error, response } = await api.PUT('/api/v1/live-games/{gameId}/settings', {
+        params: { path: { gameId } },
+        body: settings,
+      })
+      if (data === undefined) throw ApiError.from(response, error)
+      return data
+    },
+  })
+}
+
+/** L'hôte passe à la réponse sans attendre la fin du chrono ; la correction arrive par le WebSocket. */
+export function useRevealLiveQuestion(gameId: string) {
+  return useMutation({
+    mutationFn: async () => {
+      const { data, error, response } = await api.POST('/api/v1/live-games/{gameId}/reveal', {
+        params: { path: { gameId } },
+      })
+      if (data === undefined) throw ApiError.from(response, error)
+      return data
+    },
+  })
+}
+
+/** L'hôte d'une partie finie en ouvre une autre, où chaque joueur a déjà sa place. */
+export function useRematchCodeGame(gameId: string) {
+  return useMutation({
+    mutationFn: async () => {
+      const { data, error, response } = await api.POST('/api/v1/live-games/{gameId}/rematch', {
+        params: { path: { gameId } },
+      })
+      if (data === undefined) throw ApiError.from(response, error)
+      return data
+    },
+  })
+}
+
+/**
+ * Codes de fermeture envoyés par le serveur (ADR 0021) : il refuse la connexion, ou la salle d'attente d'une partie à
+ * code a expiré (ADR 0080).
+ */
+export const LIVE_CLOSE = { NOT_FOUND: 4404, CONFLICT: 4409, EXPIRED: 4410 } as const
+
+/** Une connexion fermée garde le dernier état reçu : l'écran sait quelle partie il montrait. */
 export type LiveConnection =
   | { status: 'connecting' }
   | { status: 'open'; game: LiveGame }
-  | { status: 'closed'; code: number; reason: string }
+  | { status: 'closed'; code: number; reason: string; game?: LiveGame }
 
 type LiveEvent = { type: 'game'; game: LiveGame }
 
@@ -134,7 +228,13 @@ export function useLiveGameSocket(gameId: string): LiveConnection {
         if (current && event.type === 'game') setConnection({ status: 'open', game: event.game })
       }
       socket.onclose = (closed) => {
-        if (current) setConnection({ status: 'closed', code: closed.code, reason: closed.reason })
+        if (!current) return
+        setConnection((last) => ({
+          status: 'closed',
+          code: closed.code,
+          reason: closed.reason,
+          game: last.status === 'connecting' ? undefined : last.game,
+        }))
       }
     })
     return () => {

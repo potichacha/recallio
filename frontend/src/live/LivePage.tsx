@@ -1,27 +1,33 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { useSubjects } from '../api/content'
 import { ApiError } from '../api/errors'
 import { LIVE_CLOSE, useLiveGameSocket, useStartLiveGame, type LiveGame } from '../api/live'
 import { useProfile } from '../api/profile'
+import type { RicoPose } from '../components/Rico'
+import { EmptyState } from '../components/states/EmptyState'
+import { LoadingState } from '../components/states/LoadingState'
+import { button } from '../components/ui/button'
+import { NEW_GAME_PATH, PLAY_PATH } from '../play/codeGameSettings'
+import { CodeGameView } from './CodeGameView'
 import { LiveRoundView } from './LiveRound'
 import { LivePodium, LiveStandings, SharePodium } from './LiveStandings'
-import { button } from '../components/ui/button'
 
 /** Entre deux questions, les premiers seulement (et soi-même) : la correction reste lisible. */
 const STANDINGS_DURING_GAME = 5
 
 /**
  * Une partie live (ADR 0021 et 0022) : la salle d'attente, puis les questions au rythme du serveur, mises à jour en
- * direct pour tous les joueurs.
+ * direct pour tous les joueurs. Une partie de groupe garde son écran ; une partie à code (ADR 0080), rejointe par six
+ * chiffres hors de tout groupe, a les siens, ceux de la refonte « trois portes ».
  */
 export function LivePage() {
   const { gameId = '' } = useParams()
-  // Chaque tentative remonte la connexion : un état neuf, un nouveau WebSocket.
+  // Chaque tentative remonte la connexion : un état neuf, un nouveau WebSocket. Une autre partie aussi (« rejouer »).
   const [attempt, setAttempt] = useState(0)
   return (
     <LiveConnectionView
-      key={attempt}
+      key={`${gameId}:${attempt}`}
       gameId={gameId}
       onReconnect={() => setAttempt((count) => count + 1)}
     />
@@ -31,32 +37,64 @@ export function LivePage() {
 function LiveConnectionView({ gameId, onReconnect }: { gameId: string; onReconnect: () => void }) {
   const connection = useLiveGameSocket(gameId)
 
-  if (connection.status === 'connecting') return <p>Connexion à la partie…</p>
-  if (connection.status === 'closed') {
-    if (connection.code === LIVE_CLOSE.NOT_FOUND) {
-      return (
-        <ClosedMessage
-          title="Partie introuvable"
-          detail="Elle est terminée, ou elle n’appartient pas à l’un de tes groupes."
-        />
-      )
-    }
-    if (connection.code === LIVE_CLOSE.CONFLICT) {
-      return <ClosedMessage title="Partie complète" detail={connection.reason} />
-    }
+  if (connection.status === 'connecting') return <LoadingState label="Connexion à la partie…" />
+  if (connection.status === 'open') return <GameView game={connection.game} />
+
+  const { code, game } = connection
+  if (code === LIVE_CLOSE.NOT_FOUND) {
     return (
-      <section className="flex flex-col items-start gap-3">
-        <h1 className="text-2xl font-bold">Connexion perdue</h1>
-        <button type="button" onClick={onReconnect} className={button()}>
-          Se reconnecter
-        </button>
-      </section>
+      <ClosedMessage
+        title="Partie introuvable"
+        detail="Elle est terminée, ou tu n’y as pas de place."
+        game={game}
+      />
     )
   }
-  return <LiveGameView game={connection.game} />
+  if (code === LIVE_CLOSE.CONFLICT) {
+    return (
+      <ClosedMessage
+        title="Partie complète"
+        detail={connection.reason || 'Il n’y reste plus de place.'}
+        game={game}
+      />
+    )
+  }
+  if (code === LIVE_CLOSE.EXPIRED) {
+    return (
+      <ClosedMessage
+        title="La salle d’attente a fermé"
+        detail="La partie n’a pas démarré à temps. Crée-en une autre : il te faudra un nouveau code."
+        pose="sleeping"
+        game={game}
+      >
+        <Link to={NEW_GAME_PATH} className={button()}>
+          Créer une partie
+        </Link>
+      </ClosedMessage>
+    )
+  }
+  // Une partie finie reste à l'écran : son classement ne dépend plus de la connexion.
+  if (game?.status === 'FINISHED') return <GameView game={game} />
+  return (
+    <ClosedMessage
+      title="Connexion perdue"
+      detail="La partie continue sans toi : reconnecte-toi pour la reprendre où elle en est."
+      pose="surprised"
+      game={game}
+    >
+      <button type="button" onClick={onReconnect} className={button()}>
+        Se reconnecter
+      </button>
+    </ClosedMessage>
+  )
 }
 
-function LiveGameView({ game }: { game: LiveGame }) {
+/** L'écran d'une partie selon sa sorte : celle d'un groupe, ou une partie à code. */
+function GameView({ game }: { game: LiveGame }) {
+  return game.groupId == null ? <CodeGameView game={game} /> : <GroupGameView game={game} />
+}
+
+function GroupGameView({ game }: { game: LiveGame }) {
   const profile = useProfile()
   const subjects = useSubjects()
   const subjectTitle =
@@ -96,14 +134,44 @@ function LiveGameView({ game }: { game: LiveGame }) {
   )
 }
 
-function ClosedMessage({ title, detail }: { title: string; detail: string }) {
+/**
+ * Une partie qu'on ne peut pas, ou plus, suivre : Rico dit pourquoi, avec de quoi repartir. Le retour mène au groupe
+ * d'une partie de groupe, à « Jouer » pour une partie à code ; aux deux quand on ne sait pas laquelle c'était.
+ */
+function ClosedMessage({
+  title,
+  detail,
+  pose = 'thinking',
+  game,
+  children,
+}: {
+  title: string
+  detail: string
+  pose?: RicoPose
+  game: LiveGame | undefined
+  children?: ReactNode
+}) {
   return (
-    <section className="flex flex-col items-start gap-3">
-      <h1 className="text-2xl font-bold">{title}</h1>
-      <p className="text-ink-muted">{detail}</p>
-      <Link to="/groups" className="text-brand hover:underline">
-        Mes groupes
-      </Link>
+    <section className="flex flex-col gap-3">
+      <h1 className="text-2xl font-black">{title}</h1>
+      <EmptyState title={detail} pose={pose}>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          {children}
+          {game?.groupId == null && (
+            <Link to={PLAY_PATH} className="py-2 font-bold text-brand-strong underline">
+              Retour à Jouer
+            </Link>
+          )}
+          {(game === undefined || game.groupId != null) && (
+            <Link
+              to={game?.groupId != null ? `/groups/${game.groupId}` : '/groups'}
+              className="py-2 font-bold text-brand-strong underline"
+            >
+              {game?.groupId != null ? 'Le groupe' : 'Mes groupes'}
+            </Link>
+          )}
+        </div>
+      </EmptyState>
     </section>
   )
 }

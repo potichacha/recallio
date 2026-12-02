@@ -42,6 +42,31 @@ describe('PlayPage', () => {
     )
   })
 
+  it('opens on the code games: create one, or join one with its code (ADR 0080)', async () => {
+    stubApi({ '/api/v1/subjects': { body: TEST_SUBJECTS } })
+    renderAt('/play')
+
+    const games = await screen.findByRole('region', { name: 'Une partie à plusieurs' })
+    expect(within(games).getByRole('link', { name: 'Créer une partie' })).toHaveAttribute(
+      'href',
+      '/play/new',
+    )
+    expect(within(games).getByRole('link', { name: 'Rejoindre avec un code' })).toHaveAttribute(
+      'href',
+      '/play/join',
+    )
+  })
+
+  it('asks a visitor to sign in before joining, and brings them back with their code', async () => {
+    stubApi({ '/api/v1/subjects': { body: TEST_SUBJECTS } })
+    const session = fakeSession()
+    renderAt('/play/join?code=483921', session)
+
+    const main = await screen.findByRole('main')
+    await userEvent.click(await within(main).findByRole('button', { name: 'Se connecter' }))
+    expect(session.login).toHaveBeenCalledWith('/play/join?code=483921')
+  })
+
   it('invites a visitor to sign in to play the daily challenge', async () => {
     stubApi({ '/api/v1/subjects': { body: TEST_SUBJECTS } })
     const session = fakeSession()

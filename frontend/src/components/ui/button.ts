@@ -4,7 +4,16 @@
  * cible fait au moins 44 px de haut ; l'action principale d'un écran (`lg`) en fait 56, comme sur les maquettes.
  */
 export type ButtonVariant =
-  'primary' | 'secondary' | 'ghost' | 'quiet' | 'success' | 'sun' | 'practice' | 'danger'
+  | 'primary'
+  | 'secondary'
+  | 'ghost'
+  | 'quiet'
+  | 'success'
+  | 'sun'
+  | 'practice'
+  | 'ink'
+  | 'onHero'
+  | 'danger'
 export type ButtonSize = 'lg' | 'md' | 'sm'
 
 const BASE =
@@ -23,6 +32,10 @@ const VARIANTS: Record<ButtonVariant, string> = {
   sun: 'bg-sun text-on-sun shadow-press-sun active:shadow-none',
   // Le bleu de la porte « S'entraîner » (ADR 0077) : l'action principale de la révision intensive.
   practice: 'bg-info text-on-info shadow-press-info active:shadow-none',
+  // L'encre de la porte « Jouer » (ADR 0077) : « Lancer la partie », « Rejoindre ».
+  ink: 'bg-ink text-surface shadow-press-ink active:shadow-none',
+  // Une action secondaire posée sur un fond à la couleur de la marque : « Rejouer », sur le classement d'une partie.
+  onHero: 'border-2 border-on-hero text-on-hero hover:bg-hero-shade focus-visible:outline-on-hero',
   // Une action qui ne se rattrape pas : en contour, pour ne pas attirer le clic.
   danger: 'border-2 border-danger-line bg-surface text-danger-strong hover:bg-danger-soft',
 }
