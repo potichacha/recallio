@@ -35,6 +35,8 @@ public enum UsageFeature {
     INTENSIVE_DRILL(true),
     /** Un code d'accès utilisé (ADR 0079). */
     ACCESS_CODE(true),
+    /** Une quête à deux acceptée (ADR 0081). */
+    DUO_QUEST(true),
     /** Une date d'entretien fixée pour un sujet. */
     INTERVIEW_COUNTDOWN(false),
     /** Les rappels acceptés sur au moins un appareil. */
@@ -44,7 +46,9 @@ public enum UsageFeature {
     /** L'appartenance à au moins un groupe. */
     GROUP(false),
     /** Le droit « Plus » en cours (ADR 0079). */
-    PLUS(false);
+    PLUS(false),
+    /** Au moins un ami (ADR 0081). */
+    FRIENDS(false);
 
     private final boolean dated;
 

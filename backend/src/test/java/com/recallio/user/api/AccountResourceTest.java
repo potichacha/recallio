@@ -57,7 +57,11 @@ class AccountResourceTest {
             "public_profile",
             "plus_entitlement",
             "access_code_redemption",
-            "access_code_attempt");
+            "access_code_attempt",
+            "friendship_member",
+            "friend_invitation",
+            "friend_invitation_attempt",
+            "duo_quest_member");
 
     /** Celles où elles restent, parce que d'autres les partagent : l'identifiant ne mène plus à personne. */
     private static final Set<String> KEPT =
@@ -107,6 +111,7 @@ class AccountResourceTest {
                         containsInAnyOrder(
                                 "entitlement",
                                 "feedback",
+                                "friend",
                                 "gamification",
                                 "group",
                                 "live",
@@ -127,6 +132,16 @@ class AccountResourceTest {
                 .body("sections.entitlement.access_code_redemption[0].plus_days", equalTo(30))
                 .body("sections.entitlement.access_code_redemption[0].code_suffix", equalTo("3VYE"))
                 .body("sections.entitlement.access_code_attempt[0].failures", equalTo(2))
+                // L'export ne nomme pas l'ami : ni son identifiant, ni l'empreinte du jeton d'invitation.
+                .body("sections.friend.friendship_member", hasSize(1))
+                .body("sections.friend.friendship_member[0]", not(hasKey("friend_id")))
+                .body("sections.friend.friend_invitation[0]", hasKey("expires_at"))
+                .body("sections.friend.friend_invitation[0]", not(hasKey("token_hash")))
+                .body("sections.friend.friend_invitation_attempt[0].failures", equalTo(3))
+                .body("sections.friend.duo_quest[0].kind", equalTo("LESSONS"))
+                .body("sections.friend.duo_quest[0].proposed_by_me", equalTo(true))
+                .body("sections.friend.duo_quest[0]", not(hasKey("partner_id")))
+                .body("sections.friend.duo_quest_member", hasSize(1))
                 .body("sections.gamification.points_ledger[0].amount", equalTo(10))
                 .body("sections.group.group_member", hasSize(2))
                 .body("sections.group.challenge", hasSize(1))
@@ -175,6 +190,17 @@ class AccountResourceTest {
         // Le code qu'elle a utilisé garde son compteur : il ne se rouvre pas (ADR 0079).
         assertThat(count("select redemptions from access_code where code_hash = 'hash-of-delete' and id <> :id", alice))
                 .isOne();
+        // L'amitié disparaît aussi chez l'autre, avec leur quête à deux (ADR 0081) ; son propre lien lui reste.
+        assertThat(count("select count(*) from friendship_member where user_id = :id", seeded.otherUser()))
+                .isZero();
+        assertThat(count("select count(*) from friendship_member where friend_id = :id", alice))
+                .isZero();
+        assertThat(count("select count(*) from duo_quest where partner_id = :id", seeded.otherUser()))
+                .isZero();
+        assertThat(count("select count(*) from duo_quest_member where user_id = :id", seeded.otherUser()))
+                .isZero();
+        assertThat(count("select count(*) from friend_invitation where user_id = :id", seeded.otherUser()))
+                .isOne();
         // Les données de l'autre utilisateur ne bougent pas.
         assertThat(count("select count(*) from review_state where user_id = :id", seeded.otherUser()))
                 .isOne();
@@ -203,17 +229,21 @@ class AccountResourceTest {
         UUID game = UUID.randomUUID();
         UUID card = UUID.randomUUID();
         UUID dailyChallenge = UUID.randomUUID();
-        Map<String, Object> ids = Map.of(
-                "user", user,
-                "other", other,
-                "ownGroup", ownGroup,
-                "sharedGroup", sharedGroup,
-                "challenge", challenge,
-                "finishedDuel", finishedDuel,
-                "openDuel", openDuel,
-                "game", game,
-                "card", card,
-                "dailyChallenge", dailyChallenge);
+        UUID friendship = UUID.randomUUID();
+        UUID duoQuest = UUID.randomUUID();
+        Map<String, Object> ids = Map.ofEntries(
+                Map.entry("user", user),
+                Map.entry("other", other),
+                Map.entry("ownGroup", ownGroup),
+                Map.entry("sharedGroup", sharedGroup),
+                Map.entry("challenge", challenge),
+                Map.entry("finishedDuel", finishedDuel),
+                Map.entry("openDuel", openDuel),
+                Map.entry("game", game),
+                Map.entry("card", card),
+                Map.entry("dailyChallenge", dailyChallenge),
+                Map.entry("friendship", friendship),
+                Map.entry("duoQuest", duoQuest));
         List<String> statements = List.of(
                 """
                 insert into app_user (id, oidc_subject, display_name, timezone, created_at, updated_at)
@@ -285,6 +315,29 @@ class AccountResourceTest {
                 """
                 insert into access_code_attempt (user_id, window_started_at, failures)
                 values (:user, now(), 2)
+                """,
+                "insert into friendship (id, created_at) values (:friendship, now())",
+                """
+                insert into friendship_member (friendship_id, user_id, friend_id)
+                values (:friendship, :user, :other), (:friendship, :other, :user)
+                """,
+                """
+                insert into friend_invitation (user_id, token_hash, created_at, expires_at)
+                values (:user, 'hash-of-%s', now(), now() + interval '7 days'),
+                       (:other, 'hash-of-other-%s', now(), now() + interval '7 days')
+                """.formatted(tag, tag),
+                """
+                insert into friend_invitation_attempt (user_id, window_started_at, failures)
+                values (:user, now(), 3)
+                """,
+                """
+                insert into duo_quest (id, friendship_id, proposer_id, partner_id, kind, week_start, proposed_at,
+                    accepted_at)
+                values (:duoQuest, :friendship, :user, :other, 'LESSONS', current_date, now(), now())
+                """,
+                """
+                insert into duo_quest_member (quest_id, user_id, week_start)
+                values (:duoQuest, :user, current_date), (:duoQuest, :other, current_date)
                 """,
                 """
                 insert into points_ledger (id, user_id, amount, reason, source_id, occurred_at)

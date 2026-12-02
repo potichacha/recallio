@@ -1,6 +1,7 @@
 package com.recallio.gamification.domain;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -25,6 +26,12 @@ public interface ActivityRepository {
 
     /** Les jours actifs entre {@code from} et {@code to} inclus ; les jours sans révision sont absents. */
     List<DailyActivity> between(UUID userId, LocalDate from, LocalDate to);
+
+    /**
+     * Les jours actifs de chacun de ces utilisateurs entre {@code from} et {@code to} inclus, dans l'ordre ; un
+     * utilisateur sans jour actif est absent (ADR 0081).
+     */
+    Map<UUID, List<DailyActivity>> between(Collection<UUID> userIds, LocalDate from, LocalDate to);
 
     /** Jours où l'objectif a été atteint (au plus un par jour : quelques centaines de lignes par an). */
     List<LocalDate> goalDays(UUID userId);

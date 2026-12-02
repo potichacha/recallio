@@ -146,6 +146,12 @@ class ActivityRecorderTest {
         }
 
         @Override
+        public java.util.Map<UUID, List<DailyActivity>> between(
+                java.util.Collection<UUID> userIds, LocalDate from, LocalDate to) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public java.util.Map<UUID, java.util.Set<LocalDate>> activeDays() {
             throw new UnsupportedOperationException();
         }

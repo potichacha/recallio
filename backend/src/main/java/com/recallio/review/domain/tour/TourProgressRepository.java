@@ -19,6 +19,9 @@ public interface TourProgressRepository {
     /** Toutes les notions que l'utilisateur a validées, tous sujets confondus. */
     long validatedCount(UUID userId);
 
+    /** Les notions que l'utilisateur a validées de {@code from} inclus à {@code to} exclu (ADR 0081). */
+    long validatedBetween(UUID userId, Instant from, Instant to);
+
     /** Celles de ces notions que l'utilisateur a validées. */
     Set<UUID> validated(UUID userId, Collection<UUID> notionIds);
 

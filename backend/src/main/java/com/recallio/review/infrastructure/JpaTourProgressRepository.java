@@ -47,6 +47,20 @@ public class JpaTourProgressRepository implements TourProgressRepository {
     }
 
     @Override
+    public long validatedBetween(UUID userId, Instant from, Instant to) {
+        return ((Number) entityManager
+                        .createNativeQuery("""
+                                select count(*) from tour_progress
+                                where user_id = :userId and validated_at >= :from and validated_at < :to
+                                """)
+                        .setParameter("userId", userId)
+                        .setParameter("from", from)
+                        .setParameter("to", to)
+                        .getSingleResult())
+                .longValue();
+    }
+
+    @Override
     public Set<UUID> validated(UUID userId, Collection<UUID> notionIds) {
         if (notionIds.isEmpty()) {
             return Set.of();
