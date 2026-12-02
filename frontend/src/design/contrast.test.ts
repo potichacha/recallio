@@ -57,6 +57,10 @@ const PAIRS: [string, string, number][] = [
   ['on-hero', 'hero-shade', TEXT],
   ['sun', 'hero-shade', GRAPHIC],
   ['ink-soft', 'info-soft', TEXT],
+  // « Plus » (ADR 0079) : le lien « Illimité avec Plus » sur le mur de la révision intensive, et l'éclair de ce que
+  // Plus apporte, sur sa pastille.
+  ['brand-strong', 'info-soft', TEXT],
+  ['info', 'info-soft', GRAPHIC],
   ['ink-soft', 'sun-soft', TEXT],
   ['on-badge-practice', 'info', GRAPHIC],
   ['on-badge-play', 'badge-play', GRAPHIC],

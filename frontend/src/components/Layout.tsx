@@ -9,6 +9,7 @@ import { useProgress } from '../api/progress'
 import { useSession } from '../auth/session'
 import { DESTINATIONS, destinationOf } from './destinations'
 import { DEFAULT_LAYOUT_MODE, LayoutModeContext, type LayoutMode } from './layoutMode'
+import { PlusCard } from './PlusCard'
 import { ProgressBadge } from './ProgressBadge'
 import { Rico } from './Rico'
 import { button } from './ui/button'
@@ -135,8 +136,9 @@ export function Layout() {
         )}
         <div className="mx-auto md:flex md:max-w-[90rem] md:items-start md:gap-6 md:p-6">
           {/*
-            Le menu latéral d'un ordinateur : le logo et les quatre destinations, dans une carte qui reste en vue. Sur
-            un téléphone, ce bloc n'a pas de forme : le logo est masqué, et la navigation flotte en bas de l'écran.
+            Le menu latéral d'un ordinateur : le logo, les quatre destinations et la carte « Plus », dans une carte qui
+            reste en vue. Sur un téléphone, ce bloc n'a pas de forme : le logo et la carte « Plus » sont masqués, et la
+            navigation flotte en bas de l'écran.
           */}
           <div className="md:sticky md:top-6 md:flex md:h-[calc(100dvh-3rem)] md:w-52 md:shrink-0 md:flex-col md:overflow-y-auto md:rounded-3xl md:bg-surface md:px-3.5 md:py-5 md:shadow-relief lg:w-60">
             <Brand side />
@@ -148,6 +150,8 @@ export function Layout() {
                 <Destination key={destination.to} {...destination} />
               ))}
             </nav>
+            {/* La carte « Plus », en bas du menu ; pas pendant une session, où rien ne doit distraire. */}
+            {!mode.focus && <PlusCard />}
           </div>
           <div className="min-w-0 flex-1">
             <header

@@ -53,6 +53,9 @@ export const accountPages: RouteObject[] = [
   },
   // La révision intensive (ADR 0078) : ses réglages, ses questions sans fin et son bilan, sur une seule adresse.
   { path: 'practice/drill', ...page(() => import('./practice/DrillPage'), 'DrillPage') },
+  // « Plus » (ADR 0079) : le droit du compte, puis l'écran où l'on entre un code. Le code n'est jamais dans l'adresse.
+  { path: 'plus', ...page(() => import('./plus/PlusPage'), 'PlusPage') },
+  { path: 'plus/code', ...page(() => import('./plus/AccessCodePage'), 'AccessCodePage') },
   {
     path: 'subjects/:slug/course',
     ...page(() => import('./pages/LearningPathPage'), 'LearningPathPage'),
@@ -95,6 +98,15 @@ export const accountPages: RouteObject[] = [
     ...page(() => import('./admin/RetentionPage'), 'RetentionPage'),
   },
   { path: 'admin/beta', ...page(() => import('./admin/BetaPage'), 'BetaPage') },
+  // Les lots de codes d'accès (ADR 0079) : la liste et la création, puis le détail d'un lot.
+  {
+    path: 'admin/access-codes',
+    ...page(() => import('./admin/AccessCodeBatchesPage'), 'AccessCodeBatchesPage'),
+  },
+  {
+    path: 'admin/access-codes/:batchId',
+    ...page(() => import('./admin/AccessCodeBatchPage'), 'AccessCodeBatchPage'),
+  },
 ]
 
 /** Les pages, dans le layout. seo.test.ts vérifie aussi ce que robots.txt laisse aux moteurs des pages publiques. */

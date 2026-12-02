@@ -1,5 +1,6 @@
 import { ArrowRight, Check } from '@phosphor-icons/react'
 import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
 import { useSubjects } from '../api/content'
 import { useDrillUsage } from '../api/drill'
 import { useProfile } from '../api/profile'
@@ -11,6 +12,7 @@ import { card } from '../components/ui/card'
 import { chip } from '../components/ui/chip'
 import { DoorBanner } from '../components/ui/DoorBanner'
 import { segment } from '../components/ui/segment'
+import { DRILL_PATH, PLUS_LINK, PLUS_PATH, type PlusOrigin } from '../plus/plusPath'
 import { DrillLimit } from './DrillLimit'
 import {
   DEFAULT_DRILL_LEVEL,
@@ -36,13 +38,27 @@ function Bolt() {
   )
 }
 
-/** Ce qu'il reste aujourd'hui sans Plus, sous « Lancer » ; rien avec Plus, qui n'a pas de limite. */
+/**
+ * Ce qu'il reste aujourd'hui sans Plus, sous « Lancer », et le lien vers l'écran « Plus », d'où l'on revient ici ; rien
+ * avec Plus, qui n'a pas de limite.
+ */
 function FreeQuestionsLeft({ remaining }: { remaining: number | null | undefined }) {
   return (
     <p className="min-h-5 text-center text-sm font-bold text-ink-soft">
-      {remaining != null &&
-        `${remaining} question${remaining > 1 ? 's' : ''} gratuite${remaining > 1 ? 's' : ''} restante${remaining > 1 ? 's' : ''} aujourd’hui.`}
-      {/* Étape 9 de la refonte (ADR 0077) : ici, le lien « Illimité avec Plus », vers l'écran « Plus ». */}
+      {remaining != null && (
+        <>
+          <span>
+            {`${remaining} question${remaining > 1 ? 's' : ''} gratuite${remaining > 1 ? 's' : ''} restante${remaining > 1 ? 's' : ''} aujourd’hui.`}
+          </span>{' '}
+          <Link
+            to={PLUS_PATH}
+            state={{ from: DRILL_PATH } satisfies PlusOrigin}
+            className={PLUS_LINK}
+          >
+            Illimité avec Plus
+          </Link>
+        </>
+      )}
     </p>
   )
 }
