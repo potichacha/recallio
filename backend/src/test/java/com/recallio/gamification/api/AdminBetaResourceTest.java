@@ -175,6 +175,7 @@ class AdminBetaResourceTest {
             mockExam(alice, now);
             mockExam(erin, now);
             everyOtherFeature(alice, failed, programme, now, today);
+            friends(alice, bob, now);
             reminders(dave, now);
             group(dave, now);
         });
@@ -228,7 +229,8 @@ class AdminBetaResourceTest {
         assertThat(after.getList("features.features.feature")).containsExactly(featureNames());
         for (UsageFeature feature : UsageFeature.values()) {
             int expected = switch (feature) {
-                case REVIEW, MOCK_EXAM -> 2;
+                // Une amitié et une quête à deux comptent leurs deux comptes : Alice et Bob.
+                case REVIEW, MOCK_EXAM, FRIENDS, DUO_QUEST -> 2;
                 // Aucun exercice dans le sujet du test.
                 case CODING_EXERCISE -> 0;
                 // Dave a un rappel et un groupe, mais n'est pas actif : seule Alice compte.
@@ -467,6 +469,34 @@ class AdminBetaResourceTest {
                 .setParameter("at", at)
                 .executeUpdate();
         plus(userId, at);
+    }
+
+    /** Deux amis, et la quête à deux que le second a acceptée (ADR 0081). */
+    private void friends(UUID userId, UUID friendId, Instant at) {
+        UUID friendshipId = UUID.randomUUID();
+        sql("insert into friendship (id, created_at) values (:id, :at)")
+                .setParameter("id", friendshipId)
+                .setParameter("at", at)
+                .executeUpdate();
+        sql("""
+                insert into friendship_member (friendship_id, user_id, friend_id)
+                values (:id, :userId, :friendId), (:id, :friendId, :userId)
+                """)
+                .setParameter("id", friendshipId)
+                .setParameter("userId", userId)
+                .setParameter("friendId", friendId)
+                .executeUpdate();
+        sql("""
+                insert into duo_quest (id, friendship_id, proposer_id, partner_id, kind, week_start, proposed_at,
+                    accepted_at)
+                values (:id, :friendshipId, :userId, :friendId, 'LESSONS', current_date, :at, :at)
+                """)
+                .setParameter("id", UUID.randomUUID())
+                .setParameter("friendshipId", friendshipId)
+                .setParameter("userId", userId)
+                .setParameter("friendId", friendId)
+                .setParameter("at", at)
+                .executeUpdate();
     }
 
     /** Le droit « Plus » en cours, ouvert par un code d'accès (ADR 0079). */
