@@ -646,6 +646,7 @@ Le produit se raconte en trois portes : **Apprendre** (un chemin de leçons cour
 11. **Le premier contact** : la page publique, le choix du but, le test de niveau.
 12. **La finition** : chaque écran en sombre et sur ordinateur, les états vides et d'erreur avec Rico, l'accessibilité et la vitesse contrôlées en CI.
 13. **Les parcours de bout en bout**, la documentation (`docs/architecture.md`, les sections 2 et 6 de ce fichier) et la rétrospective.
+14. **Le classé à points de ligue** (ajouté le 2026-12-02, à faire avant les étapes 12 et 13 ; son ADR révise l'ADR 0046) : la cote Glicko-2 reste cachée ; par sujet, des points de ligue visibles, de 0 à 100 dans une division, gagnés ou perdus à chaque duel selon l'écart entre la cote et le rang affiché ; à 100, la promotion, puis un rang protégé pendant trois duels ; en Maître, des points sans plafond. L'échelle d'un sujet montre ses meilleurs joueurs : seuls les profils publics y ont leur nom (ADR 0043), chacun y voit sa place. Les planches : `Classe`, `DuelResultat`, `Promotion`, `Echelle`.
 - **Terminé quand** : un nouveau venu choisit son but, suit une leçon, fait ses révisions du jour, s'entraîne en boucle sur deux sujets, et joue une partie avec un ami qui l'a rejointe par un code.
 
 ### Phase 4 : offre entreprise

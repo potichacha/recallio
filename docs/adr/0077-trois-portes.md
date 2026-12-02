@@ -131,6 +131,15 @@ fera mieux les mains.
   nouvelle forme.
 - **Ce qui reste hors de la refonte** : le paiement, la correction par IA, les vies.
 
+## Note du 2026-12-02 : une quatorzième étape, le classé à points de ligue
+
+Le propriétaire veut un classé qui se lise comme celui des jeux compétitifs : des points de ligue visibles, des
+promotions, une échelle des meilleurs. Le classé existe (ADR 0046) : sa cote cachée, ses rangs, son placement et ses
+saisons restent. L'étape 14 ajoute les points de ligue, la protection après une promotion et l'échelle d'un sujet ; son
+ADR révisera l'ADR 0046. Quatre planches la décrivent (`Classe`, `DuelResultat`, `Promotion`, `Echelle`), ce qui en
+fait 39. Claude a recommandé d'attendre la bêta, un classement n'ayant de sens qu'avec des joueurs ; le propriétaire
+l'inscrit dans la refonte. L'échelle ne nomme que les profils publics : le profil reste privé par défaut (ADR 0043).
+
 ## Note du 2026-12-01 : le chemin (étape 3)
 
 Le chemin est livré sur la porte « Apprendre » (`frontend/src/learn/`), sans changement du backend : il lit le sommaire
