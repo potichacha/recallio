@@ -2,6 +2,7 @@
 
 - Statut : accepté
 - Date : 2026-11-02
+- Révisé par : ADR 0080 (pour une partie à code, le chrono vient des réglages de l'hôte ; l'hôte peut passer à la réponse)
 
 ## Contexte
 

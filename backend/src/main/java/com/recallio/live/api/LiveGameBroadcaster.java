@@ -6,9 +6,11 @@ import com.recallio.live.domain.LiveGame.Snapshot;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.quarkus.runtime.Startup;
+import io.quarkus.websockets.next.CloseReason;
 import io.quarkus.websockets.next.OpenConnections;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.time.Clock;
+import java.util.UUID;
 import org.jboss.logging.Logger;
 
 /**
@@ -46,5 +48,17 @@ public class LiveGameBroadcaster implements LiveGameEvents {
                         .sendText(event)
                         .subscribe()
                         .with(_ -> {}, failure -> LOG.debugf("Diffusion impossible sur %s", connection.id())));
+    }
+
+    @Override
+    public void closed(UUID gameId) {
+        String closedId = gameId.toString();
+        CloseReason reason = new CloseReason(LiveGameSocket.CLOSE_GONE, "La partie a fermé sans avoir démarré.");
+        openConnections.findByEndpointId(LiveGameSocket.ENDPOINT_ID).stream()
+                .filter(connection -> connection.isOpen() && closedId.equals(connection.pathParam("gameId")))
+                .forEach(connection -> connection
+                        .close(reason)
+                        .subscribe()
+                        .with(_ -> {}, failure -> LOG.debugf("Fermeture impossible sur %s", connection.id())));
     }
 }

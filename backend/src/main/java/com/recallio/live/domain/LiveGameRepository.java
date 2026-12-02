@@ -17,6 +17,23 @@ public interface LiveGameRepository {
      */
     Optional<LiveGame> registerUnlessGroupHasOne(LiveGame game);
 
+    /**
+     * Enregistre une partie à code, sauf si une autre salle d'attente porte déjà ce code (ADR 0080) : atomique, comme
+     * pour un groupe.
+     *
+     * @return vrai si la partie est enregistrée ; faux si son code est pris
+     */
+    boolean registerUnlessCodeTaken(LiveGame game);
+
+    /** La partie en salle d'attente qui porte ce code, s'il y en a une. */
+    Optional<LiveGame> findOpenByCode(GameCode code);
+
+    /** Rend le code de la partie au tirage : elle a démarré, il ne vaut plus rien. */
+    void releaseCode(LiveGame game);
+
+    /** Les parties à code de cet hôte qui ne sont pas finies : la limite par compte. */
+    int unfinishedCountHostedBy(UUID userId);
+
     Optional<LiveGame> findById(UUID gameId);
 
     Optional<LiveGame> findOpenByGroup(UUID groupId);
@@ -24,6 +41,6 @@ public interface LiveGameRepository {
     /** Les parties en mémoire, toutes confondues. */
     int openCount();
 
-    /** Ferme la partie : elle n'est plus trouvée, et son groupe peut en ouvrir une autre. */
+    /** Ferme la partie : elle n'est plus trouvée, son groupe peut en ouvrir une autre, son code est rendu. */
     void remove(LiveGame game);
 }

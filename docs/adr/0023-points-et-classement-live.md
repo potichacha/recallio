@@ -2,6 +2,7 @@
 
 - Statut : accepté
 - Date : 2026-11-02
+- Révisé par : ADR 0080 (le classement dit aussi ce que chacun vient de gagner ; un résultat peut ne pas avoir de groupe)
 
 ## Contexte
 

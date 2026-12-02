@@ -2,6 +2,7 @@
 
 - Statut : accepté
 - Date : 2026-11-02
+- Révisé par : ADR 0080 (une salle d'attente à code expire même occupée ; une limite de parties par compte)
 
 ## Contexte
 

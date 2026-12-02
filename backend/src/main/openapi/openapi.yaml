@@ -919,6 +919,79 @@ components:
       properties:
         track:
           $ref: "#/components/schemas/LearningTrack"
+    CodeGameLookup:
+      type: object
+      properties:
+        hostName:
+          type: string
+          description: Le pseudo de l'hôte
+        subjects:
+          type: array
+          items:
+            type: string
+          description: Slugs des sujets de la partie
+        playerCount:
+          type: integer
+          format: int32
+          description: Joueurs présents dans la salle d'attente
+      required:
+      - hostName
+      - subjects
+      - playerCount
+    CodeGameSettings:
+      type: object
+      properties:
+        questionCount:
+          type: integer
+          format: int32
+        questionSeconds:
+          type: integer
+          format: int32
+          description: Secondes pour répondre à une question
+        hostPlays:
+          type: boolean
+          description: Vrai si l'hôte joue ; faux s'il présente la partie sans répondre
+      required:
+      - questionCount
+      - questionSeconds
+      - hostPlays
+    CodeGameSettingsRequest:
+      type: object
+      required:
+      - subjects
+      properties:
+        subjects:
+          type: array
+          items:
+            type: string
+            pattern: \S
+            maxLength: 64
+          description: "Slugs des sujets de la partie : de 1 à 5, publiés"
+          maxItems: 5
+          minItems: 1
+        questionCount:
+          type:
+          - integer
+          - "null"
+          format: int32
+          description: "Nombre de questions, de 5 à 20 ; 10 par défaut"
+          maximum: 20
+          minimum: 5
+        questionSeconds:
+          type:
+          - integer
+          - "null"
+          format: int32
+          description: "Secondes pour répondre à une question, de 10 à 60 ; 20 par\
+            \ défaut"
+          maximum: 60
+          minimum: 10
+        hostPlays:
+          type:
+          - boolean
+          - "null"
+          description: "Vrai si l'hôte joue ; faux s'il présente la partie sur un\
+            \ écran, sans répondre. Vrai par défaut"
     ContentReport:
       type: object
       properties:
@@ -2429,6 +2502,32 @@ components:
       - memberCount
       - expiresAt
       - alreadyMember
+    JoinCodeGameRequest:
+      type: object
+      required:
+      - code
+      properties:
+        code:
+          type: string
+          description: Le code à six chiffres ; les espaces et les tirets ne comptent
+            pas
+          pattern: \S
+          maxLength: 16
+        displayName:
+          type:
+          - string
+          - "null"
+          description: "Le pseudo du joueur dans la partie ; absent : le nom de son\
+            \ profil"
+          maxLength: 30
+        color:
+          description: La couleur de sa pastille ; VIOLET par défaut
+          type:
+          - string
+          - "null"
+          anyOf:
+          - $ref: "#/components/schemas/PlayerColor"
+          - type: "null"
     Leaderboard:
       type: object
       properties:
@@ -2730,20 +2829,50 @@ components:
         id:
           $ref: "#/components/schemas/UUID"
         groupId:
-          $ref: "#/components/schemas/UUID"
+          description: Le groupe de la partie ; absent pour une partie à code
+          type:
+          - string
+          - "null"
+          anyOf:
+          - $ref: "#/components/schemas/UUID"
+          - type: "null"
         subject:
           type: string
+          description: "Slug du sujet de la partie, ou du premier si elle en mêle\
+            \ plusieurs"
+        subjects:
+          type: array
+          items:
+            type: string
+          description: Slugs de tous les sujets de la partie
         hostId:
           $ref: "#/components/schemas/UUID"
         createdAt:
           $ref: "#/components/schemas/Instant"
         status:
           $ref: "#/components/schemas/LiveGameStatus"
+        code:
+          type:
+          - string
+          - "null"
+          description: "Le code à six chiffres d'une partie à code, tant qu'il vaut\
+            \ : en salle d'attente. Absent pour une partie de groupe, et dès que la\
+            \ partie a démarré"
+        settings:
+          description: Les réglages d'une partie à code ; absents pour une partie
+            de groupe
+          type:
+          - object
+          - "null"
+          anyOf:
+          - $ref: "#/components/schemas/CodeGameSettings"
+          - type: "null"
         players:
           type: array
           items:
             $ref: "#/components/schemas/LivePlayer"
-          description: "Les joueurs connectés, dans l'ordre d'arrivée"
+          description: "Les joueurs connectés, dans l'ordre d'arrivée ; un hôte qui\
+            \ présente n'en est pas"
         round:
           description: "La question en cours, ou la dernière posée ; absente en salle\
             \ d'attente"
@@ -2757,10 +2886,19 @@ components:
             $ref: "#/components/schemas/LiveStanding"
           description: "Le classement, sur les questions déjà corrigées ; ex æquo\
             \ au même rang"
+        rematchGameId:
+          description: "La partie ouverte par l'hôte pour rejouer avec les mêmes joueurs,\
+            \ une fois celle-ci finie : chacun y a déjà sa place"
+          type:
+          - string
+          - "null"
+          anyOf:
+          - $ref: "#/components/schemas/UUID"
+          - type: "null"
       required:
       - id
-      - groupId
       - subject
+      - subjects
       - hostId
       - createdAt
       - status
@@ -2774,6 +2912,11 @@ components:
           $ref: "#/components/schemas/UUID"
         subject:
           type: string
+        subjects:
+          type: array
+          items:
+            type: string
+          description: Slugs de tous les sujets de la partie
         startedAt:
           $ref: "#/components/schemas/Instant"
         finishedAt:
@@ -2789,6 +2932,7 @@ components:
       required:
       - gameId
       - subject
+      - subjects
       - startedAt
       - finishedAt
       - questionCount
@@ -2807,6 +2951,8 @@ components:
           $ref: "#/components/schemas/UUID"
         displayName:
           type: string
+        color:
+          $ref: "#/components/schemas/PlayerColor"
         host:
           type: boolean
         answered:
@@ -2815,6 +2961,7 @@ components:
       required:
       - userId
       - displayName
+      - color
       - host
       - answered
     LiveQueueStatus:
@@ -2845,10 +2992,18 @@ components:
           type: integer
           format: int32
           description: Joueurs qui ont trouvé
+        choiceCounts:
+          type: array
+          items:
+            type: integer
+            format: int32
+          description: "Pour chaque choix, dans l'ordre, les joueurs qui l'ont coché\
+            \ : pour l'écran de l'hôte"
       required:
       - correctChoices
       - explanation
       - correctCount
+      - choiceCounts
     LiveRound:
       type: object
       properties:
@@ -2859,6 +3014,16 @@ components:
         total:
           type: integer
           format: int32
+        subject:
+          type:
+          - string
+          - "null"
+          description: Slug du sujet de la question ; absent s'il n'est pas connu
+        topic:
+          type:
+          - string
+          - "null"
+          description: Le thème de la question dans ce sujet (« Collections »)
         prompt:
           type: string
           description: En Markdown
@@ -2901,6 +3066,8 @@ components:
           $ref: "#/components/schemas/UUID"
         displayName:
           type: string
+        color:
+          $ref: "#/components/schemas/PlayerColor"
         score:
           type: integer
           format: int32
@@ -2911,18 +3078,58 @@ components:
           type: integer
           format: int32
           description: Points gagnés à la dernière question corrigée
+        lastSpeedPoints:
+          type: integer
+          format: int32
+          description: La part de la rapidité dans ces points ; le reste est la réponse
+            juste
+        lastAnswerMs:
+          type:
+          - integer
+          - "null"
+          format: int64
+          description: Le temps mis à répondre à la dernière question corrigée ; absent
+            sans réponse
+        previousRank:
+          type:
+          - integer
+          - "null"
+          format: int32
+          description: "Sa place avant la dernière question corrigée, pour dire s'il\
+            \ monte ou descend ; absente avant la deuxième correction, et dans un\
+            \ résultat conservé"
+        averageAnswerMs:
+          type:
+          - integer
+          - "null"
+          format: int64
+          description: "Son temps moyen par réponse donnée ; absent s'il n'a répondu\
+            \ à rien, et dans un résultat conservé"
       required:
       - rank
       - userId
       - displayName
+      - color
       - score
       - correctCount
       - lastPoints
+      - lastSpeedPoints
     LocalDate:
       type: string
       format: date
       examples:
       - 2022-03-10
+    LookUpCodeGameRequest:
+      type: object
+      required:
+      - code
+      properties:
+        code:
+          type: string
+          description: Le code à six chiffres ; les espaces et les tirets ne comptent
+            pas
+          pattern: \S
+          maxLength: 16
     MasteryCounts:
       type: object
       description: "Les notions par niveau de maîtrise. Chaque compte inclut les niveaux\
@@ -3239,6 +3446,28 @@ components:
       - AVAILABLE
       - IN_PROGRESS
       - ACQUIRED
+    OpenCodeGameRequest:
+      type: object
+      required:
+      - settings
+      properties:
+        settings:
+          $ref: "#/components/schemas/CodeGameSettingsRequest"
+        displayName:
+          type:
+          - string
+          - "null"
+          description: "Le pseudo de l'hôte dans la partie ; absent : le nom de son\
+            \ profil"
+          maxLength: 30
+        color:
+          description: La couleur de sa pastille ; VIOLET par défaut
+          type:
+          - string
+          - "null"
+          anyOf:
+          - $ref: "#/components/schemas/PlayerColor"
+          - type: "null"
     OpenLiveGameRequest:
       type: object
       required:
@@ -3332,6 +3561,15 @@ components:
       - seenCount
       - mastery
       - nextLevel
+    PlayerColor:
+      type: string
+      enum:
+      - VIOLET
+      - GREEN
+      - BLUE
+      - ORANGE
+      - RED
+      - NIGHT
     PlaygroundRunRequest:
       type: object
       required:
@@ -4845,6 +5083,7 @@ components:
       - DAILY_CHALLENGE
       - RANKED_DUEL
       - LIVE_GAME
+      - CODE_GAME
       - GROUP_CHALLENGE
       - QUEST
       - LEVEL_CHECK
@@ -5328,6 +5567,136 @@ paths:
                 $ref: "#/components/schemas/ProblemDetail"
         "409":
           description: Le défi est terminé
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - SecurityScheme: []
+  /api/v1/code-games:
+    post:
+      summary: "Ouvre une partie à code sur un ou plusieurs sujets, dont l'utilisateur\
+        \ est l'hôte"
+      operationId: openCodeGame
+      tags:
+      - Live
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OpenCodeGameRequest"
+        required: true
+      responses:
+        "201":
+          description: "La partie ouverte, en salle d'attente, avec son code à six\
+            \ chiffres"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveGame"
+        "400":
+          description: Réglages hors bornes
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: "Le compte a déjà trop de parties ouvertes, ou l'instance en\
+            \ compte trop"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: "Un des sujets n'existe pas, ou n'est pas publié"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - SecurityScheme: []
+  /api/v1/code-games/joins:
+    post:
+      summary: "Rejoint la partie de ce code, avec un pseudo et une couleur ; la refaire\
+        \ les met à jour"
+      operationId: joinCodeGame
+      tags:
+      - Live
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JoinCodeGameRequest"
+        required: true
+      responses:
+        "200":
+          description: "La partie, où l'utilisateur a désormais sa place"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveGame"
+        "400":
+          description: Requête invalide
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: "Code inconnu, mal formé, expiré, ou d'une partie déjà commencé\
+            e : la même réponse"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: La partie est complète
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "429":
+          description: "Trop de codes ratés : réessayer dans quelques minutes"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - SecurityScheme: []
+  /api/v1/code-games/lookups:
+    post:
+      summary: "Ce que le code désigne, sans rejoindre la partie : son hôte, ses sujets,\
+        \ ses joueurs présents"
+      operationId: lookUpCodeGame
+      tags:
+      - Live
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LookUpCodeGameRequest"
+        required: true
+      responses:
+        "200":
+          description: La partie que ce code ouvre
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CodeGameLookup"
+        "400":
+          description: Requête invalide
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: "Code inconnu, mal formé, expiré, ou d'une partie déjà commencé\
+            e : la même réponse"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "429":
+          description: "Trop de codes ratés : réessayer dans quelques minutes"
           content:
             application/problem+json:
               schema:
@@ -6071,8 +6440,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/LiveGame"
         "404":
-          description: "Partie inconnue ou fermée, ou d'un groupe dont l'utilisateur\
-            \ n'est pas membre"
+          description: "Partie inconnue ou fermée, ou que l'utilisateur ne peut pas\
+            \ voir"
           content:
             application/problem+json:
               schema:
@@ -6112,8 +6481,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
         "404":
-          description: "Partie inconnue ou fermée, ou d'un groupe dont l'utilisateur\
-            \ n'est pas membre"
+          description: "Partie inconnue ou fermée, ou que l'utilisateur ne peut pas\
+            \ voir"
           content:
             application/problem+json:
               schema:
@@ -6121,6 +6490,154 @@ paths:
         "409":
           description: "La question n'attend plus de réponse, ou l'utilisateur n'est\
             \ pas connecté à la partie"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - SecurityScheme: []
+  /api/v1/live-games/{gameId}/rematch:
+    post:
+      summary: Ouvre une partie aux mêmes réglages où les joueurs de celle-ci ont
+        déjà leur place (hôte seulement) ; un second appel rend la même
+      operationId: rematchCodeGame
+      tags:
+      - Live
+      parameters:
+      - name: gameId
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      responses:
+        "201":
+          description: "La nouvelle partie, en salle d'attente, avec son propre code"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveGame"
+        "403":
+          description: L'utilisateur n'est pas l'hôte
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: "Partie inconnue ou fermée, ou que l'utilisateur ne peut pas\
+            \ voir"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: "La partie n'est pas finie, ou le compte ou l'instance a trop\
+            \ de parties ouvertes"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: La partie est celle d'un groupe
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - SecurityScheme: []
+  /api/v1/live-games/{gameId}/reveal:
+    post:
+      summary: Passe à la réponse sans attendre la fin du chrono (hôte seulement)
+      operationId: revealLiveQuestion
+      tags:
+      - Live
+      parameters:
+      - name: gameId
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      responses:
+        "200":
+          description: "La partie, sur la correction de la question"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveGame"
+        "403":
+          description: L'utilisateur n'est pas l'hôte
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: "Partie inconnue ou fermée, ou que l'utilisateur ne peut pas\
+            \ voir"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: Aucune question n'attend de réponse
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - SecurityScheme: []
+  /api/v1/live-games/{gameId}/settings:
+    put:
+      summary: "Change les réglages d'une partie à code, tant qu'elle n'a pas démarré\
+        \ (hôte seulement)"
+      operationId: updateCodeGameSettings
+      tags:
+      - Live
+      parameters:
+      - name: gameId
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CodeGameSettingsRequest"
+        required: true
+      responses:
+        "200":
+          description: "La partie, avec ses nouveaux réglages"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveGame"
+        "400":
+          description: Réglages hors bornes
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: L'utilisateur n'est pas l'hôte
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: "Partie inconnue ou fermée, ou que l'utilisateur ne peut pas\
+            \ voir"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: La partie a déjà démarré
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: "Un des sujets n'est pas publié, ou la partie est celle d'un\
+            \ groupe"
           content:
             application/problem+json:
               schema:
@@ -6153,20 +6670,21 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
         "404":
-          description: "Partie inconnue ou fermée, ou d'un groupe dont l'utilisateur\
-            \ n'est pas membre"
+          description: "Partie inconnue ou fermée, ou que l'utilisateur ne peut pas\
+            \ voir"
           content:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
         "409":
-          description: La partie a déjà démarré
+          description: "La partie a déjà démarré, ou l'hôte la présente et personne\
+            \ ne l'a rejointe"
           content:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
         "422":
-          description: Pas assez de questions à choix dans le sujet
+          description: Pas assez de questions à choix dans les sujets de la partie
           content:
             application/problem+json:
               schema:

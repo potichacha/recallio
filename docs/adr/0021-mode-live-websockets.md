@@ -2,6 +2,7 @@
 
 - Statut : accepté
 - Date : 2026-11-02
+- Révisé par : ADR 0080 (une partie à code n'appartient à aucun groupe : on la voit si l'on y a sa place)
 
 ## Contexte
 

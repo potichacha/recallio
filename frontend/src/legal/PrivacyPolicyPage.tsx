@@ -4,7 +4,7 @@ import { ContactEmail, LegalList, LegalPage, LegalSection, LegalTable } from './
 import { TEXT_LINK } from './textLink'
 
 /** À changer à chaque modification du texte : c'est la version que le lecteur a lue. */
-const UPDATED_ON = '26 novembre 2026'
+const UPDATED_ON = '2 décembre 2026'
 
 const WHILE_ACCOUNT = 'Tant que ton compte existe'
 const DATA_HEAD = ['Quoi', 'Pourquoi', 'Combien de temps']
@@ -121,6 +121,11 @@ export function PrivacyPolicyPage() {
               'Tes groupes',
               'Pour réviser à plusieurs : les groupes dont tu es membre, les défis que tu lances, tes réponses, tes résultats aux parties en direct. Les autres membres voient ton nom affiché et ta place au classement.',
               'Tant que ton compte existe ; ce qui a été joué à plusieurs reste ensuite, sans ton nom (voir « Supprimer ton compte »)',
+            ],
+            [
+              'Les parties à code',
+              'Pour jouer avec qui tu veux, hors d’un groupe : une fois la partie finie, son résultat (le pseudo que tu y as pris, ta place, tes points, tes bonnes réponses). Les autres joueurs de la partie voient ton pseudo et ta place. Le reste ne vit qu’en mémoire, le temps de la partie : son code, la couleur de ta pastille, tes temps de réponse, et le nombre de codes que tu as essayés sans succès, pour bloquer les essais à la chaîne.',
+              'Tant que ton compte existe ; le résultat d’une partie reste ensuite, sans ton pseudo',
             ],
             [
               'Le classé',
@@ -288,10 +293,11 @@ export function PrivacyPolicyPage() {
             <strong className="text-ink">Supprimer ton compte</strong> : « Supprimer mon compte »,
             au même endroit. Ta progression, ton XP, ta série, ton rang, ton profil public, tes
             rappels et ton droit Recallio Plus sont effacés tout de suite. Ce qui a été joué à
-            plusieurs (duels, défis de groupe, parties en direct) reste, sous le nom « Compte
-            supprimé », ainsi que tes signalements : plus rien n’y mène à toi. Recallio t’envoie
-            ensuite chez Keycloak, qui te fait confirmer la suppression de ton identité ; si tu y
-            renonces, elle reste, et il faut la supprimer depuis ta page de compte ou nous écrire.
+            plusieurs (duels, défis de groupe, parties en direct ou à code) reste, sous le nom «
+            Compte supprimé », ainsi que tes signalements : plus rien n’y mène à toi. Recallio
+            t’envoie ensuite chez Keycloak, qui te fait confirmer la suppression de ton identité ;
+            si tu y renonces, elle reste, et il faut la supprimer depuis ta page de compte ou nous
+            écrire.
           </li>
           <li>
             <strong className="text-ink">T’opposer à un traitement, ou le faire limiter</strong> :

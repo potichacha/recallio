@@ -248,30 +248,50 @@ Il obtient les noms des membres par `user.UserDirectory` (API publique du module
 `content.SubjectDirectory`. Le module `review` lit le périmètre d'un groupe par `group.GroupReviewScopes`
 (`/api/v1/review-queue?group=...`).
 
-### Module `live` (en place, phase 3)
+### Module `live` (en place, phase 3 ; parties à code : refonte « trois portes », étape 7)
+
+Une partie live est de l'une de deux sortes : celle **d'un groupe** (ADR 0021 à 0024), ou une **partie à code**
+(ADR 0080), hors de tout groupe, sur un à cinq sujets, que l'on rejoint par un code à six chiffres. Les deux se jouent
+par les mêmes routes et le même WebSocket ; seule l'entrée diffère.
 
 | Élément | Rôle |
 |---|---|
-| `domain.LiveGame` | Une partie en cours, en mémoire : hôte, sujet, joueurs et leurs connexions (50 au plus, ADR 0021) ; machine à états `LOBBY` → (`QUESTION` → `REVEAL`) × N → `FINISHED`, pilotée par l'instant reçu (ADR 0022). |
-| `domain.LiveGameRepository` | Les parties ouvertes, une au plus par groupe ; `infrastructure.InMemoryLiveGameRepository` les garde en mémoire. |
-| `application.LiveGameService` | Ouvrir, rejoindre, quitter, démarrer, répondre ; appartenance vérifiée par `group.GroupMembers`. Chaque changement est diffusé (`LiveGameEvents`) et programme le réveil de l'étape (`LiveScheduler`). |
-| `application.LiveQuestionDraw` | Tire les QCM d'une partie, dans le sujet et les thèmes du groupe. |
+| `domain.LiveGame` | Une partie en cours, en mémoire : hôte, sujets, joueurs et leurs connexions (50 au plus, ADR 0021) ; machine à états `LOBBY` → (`QUESTION` → `REVEAL`) × N → `FINISHED`, pilotée par l'instant reçu (ADR 0022). Pour une partie à code : son code, ses réglages, les places de ceux qui ont donné le code, un hôte qui joue ou présente, la partie ouverte pour rejouer. |
+| `domain.GameCode`, `domain.GameCodes` | Le code à six chiffres, lu aux espaces et aux tirets près ; tiré par `infrastructure.SecureRandomGameCodes`. |
+| `domain.CodeGameSettings`, `domain.PlayerColor` | Les réglages d'une partie à code et leurs bornes (sujets, questions, secondes par question, hôte qui joue) ; la couleur de la pastille d'un joueur. |
+| `domain.JoinAttempts`, `domain.JoinAttemptRepository` | Dix codes ratés en dix minutes par compte, puis un 429, même avec un bon code ; `infrastructure.InMemoryJoinAttemptRepository` les garde en mémoire, comme les parties. |
+| `domain.LiveGameRepository` | Les parties ouvertes, une au plus par groupe, une salle d'attente au plus par code ; `infrastructure.InMemoryLiveGameRepository` les garde en mémoire. |
+| `application.LiveGameService` | Ouvrir la partie d'un groupe ; pour toute partie, rejoindre, quitter, démarrer, répondre, passer à la réponse. Le droit de la voir : l'appartenance au groupe (`group.GroupMembers`), ou une place dans la partie à code. Chaque changement est diffusé (`LiveGameEvents`) et programme le réveil de l'étape (`LiveScheduler`). |
+| `application.CodeGameService` | Ouvrir une partie à code (limites par compte et par instance), la trouver et la rejoindre par son code (essais ratés comptés), changer ses réglages, la rejouer avec les mêmes joueurs. Ne consulte jamais le module `group`. |
+| `application.LiveQuestionDraw`, `domain.LiveSeriesDraw` | Tire les questions à choix d'une partie : dans le sujet et les thèmes du groupe, ou dans les sujets d'une partie à code, à parts égales, une carte par notion tant que c'est possible. |
 | `domain.LiveScoring` | Le barème : 500 points pour une réponse juste, jusqu'à 500 de plus selon le temps restant (ADR 0023). |
-| `infrastructure.JpaLiveResultRepository` | Tables `live_game` et `live_game_player` : le classement final de chaque partie, écrit hors de la boucle d'événements. |
+| `infrastructure.JpaLiveResultRepository` | Tables `live_game` et `live_game_player` : le classement final de chaque partie, écrit hors de la boucle d'événements. Une partie à code n'a pas de `group_id` ; `subject_slugs` porte tous ses sujets. |
 | `infrastructure.VertxLiveScheduler` | Minuteurs Vert.x : réveillent une partie à l'échéance de son étape, sans bloquer de thread. |
-| `api.GroupLiveGamesResource`, `api.LiveGamesResource` | `/api/v1/groups/{id}/live-games`, `/api/v1/live-games/{id}` ; les commandes `/start` et `/answers` passent en REST. |
-| `api.LiveGameBroadcaster` | Implémente `LiveGameEvents` : l'état de la partie, temps restant compris, à toutes ses connexions ; jauge des connexions ouvertes. |
-| `infrastructure.MicrometerLiveMetrics` | Les métriques du mode live (parties ouvertes, démarrées, finies, réponses), sur `/q/metrics` (ADR 0024). |
+| `api.GroupLiveGamesResource` | `/api/v1/groups/{id}/live-games` : la partie ouverte d'un groupe, en ouvrir une, ses derniers résultats. |
+| `api.CodeGamesResource` | `POST /api/v1/code-games`, `POST …/lookups`, `POST …/joins` : le code voyage dans le corps de la requête. |
+| `api.LiveGamesResource` | `/api/v1/live-games/{id}` ; les commandes passent en REST : `/start`, `/answers`, `/reveal` ; pour une partie à code, `PUT /settings` et `POST /rematch`. |
+| `api.LiveGameBroadcaster` | Implémente `LiveGameEvents` : l'état de la partie, temps restant compris, à toutes ses connexions ; ferme celles d'une salle d'attente à code qui expire (4410) ; jauge des connexions ouvertes. |
+| `infrastructure.MicrometerLiveMetrics` | Les métriques du mode live (parties ouvertes, démarrées, finies, réponses ; parties à code ouvertes, codes ratés, salles expirées), sur `/q/metrics` (ADR 0024, 0080). |
 | `api.LiveGameSocket` | WebSocket `/api/v1/live/{id}`, authentifié par le JWT porté dans le sous-protocole ; diffuse l'état de la partie. |
+
+Le WebSocket n'a qu'un message, du serveur vers le client : `{"type": "game", "game": {…}}`, l'état complet de la
+partie (schéma `LiveGame` de la spec OpenAPI), envoyé à chaque changement à toutes ses connexions. Le client n'envoie
+rien. Codes de fermeture : 4404 (partie inconnue, ou que l'utilisateur ne peut pas voir), 4409 (partie complète), 4422
+(autre refus), 4410 (salle d'attente à code fermée sans que la partie ait démarré).
 
 ```mermaid
 flowchart LR
-    pwa["PWA (/live/:id)"] -- "WebSocket + JWT (sous-protocole)" --> nginx["nginx (Upgrade)"]
+    pwa["PWA"] -- "POST /code-games, /lookups, /joins" --> codes["CodeGameService"]
+    pwa -- "WebSocket + JWT (sous-protocole)" --> nginx["nginx (Upgrade)"]
     nginx --> socket["LiveGameSocket"]
     socket --> service["LiveGameService"]
-    service --> games[("parties en mémoire")]
-    service -- "GroupMembers, GroupReviewScopes" --> group["module group"]
-    socket -- "état de la partie, à chaque arrivée et départ" --> pwa
+    codes --> service
+    codes --> games[("parties, codes et essais ratés en mémoire")]
+    service --> games
+    service -- "GroupMembers, GroupReviewScopes (parties de groupe)" --> group["module group"]
+    codes -- "SubjectDirectory" --> content["module content"]
+    service -- "CardDirectory" --> content
+    socket -- "état de la partie, à chaque changement" --> pwa
 ```
 
 ### Module `feedback` (en place, phase 3 ter)
@@ -320,7 +340,7 @@ flowchart LR
 Les dépendances entre modules vont dans un seul sens : `gamification` → `review` (événement) → `content`, `user` ;
 `gamification` → `user` (événement `AccountCreated`) ;
 `review` → `group` → `content`, `user` ;
-`gamification` → `group` (classement des groupes), `ranked` (le rang du profil public) ; `live` → `group`, `user` ;
+`gamification` → `group` (classement des groupes), `ranked` (le rang du profil public) ; `live` → `group` (les parties de groupe seulement), `content`, `user` ;
 `feedback` → `content`, `user` ; `ranked` → `content`, `user`, `review` (événement) ;
 `notification` → `user`, `gamification` ;
 `entitlement` → `user` ; `review` → `entitlement`.

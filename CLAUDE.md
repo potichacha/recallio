@@ -126,7 +126,7 @@ Modules prévus (créés au fur et à mesure des phases, pas tous dès le dépar
 | `user` | profil utilisateur lié à l'identité OIDC, préférences (fuseau horaire) | 1 |
 | `gamification` | XP, streaks, succès ; rétention et parcours des visiteurs, pour les admins (ADR 0050, 0064) | 1 |
 | `group` | groupes, membres, invitations, réglages, classements | 2 |
-| `live` | parties synchronisées en temps réel | 3 |
+| `live` | parties synchronisées en temps réel : celles d'un groupe, et les parties à code (ADR 0080) | 3 |
 | `feedback` | signalements d'erreurs dans le contenu (ADR 0042) | 3 ter |
 | `ranked` | classé : cotes Glicko-2 des joueurs et des cartes, rangs, duels, saisons (ADR 0046) | 3 ter |
 | `notification` | rappels par notification Web Push, sur acceptation (ADR 0047) | 3 ter |
@@ -356,7 +356,8 @@ La relecture d'un sujet déjà rédigé se fait par couches :
 
 ### 6.5 Mode live (phase 3)
 - Partie synchronisée façon quiz, sur un sujet choisi par l'hôte : un hôte lance, les membres rejoignent, chaque question a un chrono court, points selon la justesse et la rapidité, classement en direct.
-- Uniquement des cartes à correction automatique (`MULTIPLE_CHOICE`, `CODE_OUTPUT` en QCM).
+- Tous les formats à choix, corrigés par le serveur (ADR 0063).
+- Une **partie à code** (ADR 0080) se joue hors d'un groupe : de 1 à 5 sujets publiés, un code à six chiffres valable jusqu'au départ, des réglages que l'hôte change en salle d'attente (nombre de questions, temps par question), un hôte qui joue ou qui présente, « Passer à la réponse », et « rejouer » avec les mêmes joueurs.
 
 ### 6.6 Le Tour (phase 3 quater, ADR 0037)
 - Deux publics : quelqu'un qui programme déjà dans un autre langage suit le Tour de ce langage, au niveau du Go Tour ; quelqu'un qui n'a jamais programmé suit « Programmer de zéro ».
@@ -639,7 +640,7 @@ Le produit se raconte en trois portes : **Apprendre** (un chemin de leçons cour
 4. ✅ **La leçon** : les pages de la notion (le texte, le programme à exécuter, le « À toi »), puis ses questions, une à la fois (`?step=questions` sur l'adresse d'une notion du Tour) ; le verdict en panneau, juste ou faux ; la fin de leçon. Sur ordinateur, deux colonnes. Sans la navigation sur téléphone, avec une croix pour quitter et une progression en segments (notes du 2026-12-01 dans l'ADR 0077).
 5. ✅ **La révision et l'exercice** dans le nouveau style : la carte, ses verdicts, l'exercice de code (« Essayer », puis « Rendre ») et ses tests, dans leur encart (note du 2026-12-01 dans l'ADR 0077).
 6. ✅ **La révision intensive** : plusieurs sujets, sans fin, corrigée par le serveur, « formuler d'abord », un bilan par notion ; rien dans FSRS (ADR 0078, qui prolonge l'ADR 0038). Le serveur : `GET /api/v1/me/drill/questions` (un tirage par graine, sans état), `POST /api/v1/me/drill/checks`, `GET /api/v1/me/drill/usage`, et un compteur par jour (`drill_activity`). L'écran, à `/practice/drill` : les réglages (de 1 à 5 sujets, le poste visé, « formuler d'abord »), la question, dont la formulation ne quitte pas l'appareil, et le bilan par notion, calculé par l'écran. À la limite du jour, l'écran dit que ça repart le lendemain ; le lien vers « Plus » vient à l'étape 9.
-7. **Les parties à code** : hors d'un groupe, sur un ou plusieurs sujets, rejointes par un code à six chiffres ; les réglages, l'écran de l'hôte, le résultat après chaque réponse, le classement et son image (son ADR révise les ADR 0021 à 0024).
+7. **Les parties à code** : hors d'un groupe, sur un ou plusieurs sujets, rejointes par un code à six chiffres ; les réglages, l'écran de l'hôte, le résultat après chaque réponse, le classement et son image (son ADR révise les ADR 0021 à 0024). Le serveur (ADR 0080) : le module `live` étendu, `POST /api/v1/code-games`, `/lookups` et `/joins`, les réglages, la répartition des réponses et le mouvement au classement après chaque question, `rematch`. Les écrans restent à faire.
 8. **Jouer sans compte** : un invité, pour une seule partie (son ADR, et la section 4.5).
 9. **« Plus » et les codes** : un droit attaché au compte, ouvert par des codes d'accès qu'un admin crée par lots ; il lève la limite quotidienne de la révision intensive (ADR 0079). ✅ Le serveur : le module `entitlement`, des codes de 25 caractères dont seule l'empreinte est gardée, un code donnant des jours de Plus (`POST /api/v1/me/plus/redemptions`), les lots des admins (`/api/v1/admin/access-code-batches`), et 20 réponses corrigées par jour en révision intensive sans Plus. Les écrans restent à faire.
 10. **Les amis** : les invitations, la série à deux, la quête à deux, la ligue de la semaine, classée sur la régularité (son ADR, `PersonalData`, la politique de confidentialité).

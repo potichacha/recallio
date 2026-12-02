@@ -9,7 +9,7 @@ import io.quarkus.runtime.Startup;
 import jakarta.enterprise.context.ApplicationScoped;
 
 /**
- * Les métriques du mode live (ADR 0024) : de quoi voir la charge (parties ouvertes) et l'usage (parties jouées,
+ * Les métriques du mode live (ADR 0024, 0080) : de quoi voir la charge (parties ouvertes) et l'usage (parties jouées,
  * réponses). Créé au démarrage, pour que la jauge existe avant la première partie.
  */
 @Startup
@@ -19,6 +19,9 @@ public class MicrometerLiveMetrics implements LiveMetrics {
     private final Counter started;
     private final Counter finished;
     private final Counter answers;
+    private final Counter codeGamesOpened;
+    private final Counter codeAttemptsFailed;
+    private final Counter lobbiesExpired;
 
     public MicrometerLiveMetrics(MeterRegistry registry, LiveGameRepository games) {
         Gauge.builder("recallio.live.games.open", games, LiveGameRepository::openCount)
@@ -32,6 +35,15 @@ public class MicrometerLiveMetrics implements LiveMetrics {
                 .register(registry);
         answers = Counter.builder("recallio.live.answers")
                 .description("Réponses reçues aux questions live")
+                .register(registry);
+        codeGamesOpened = Counter.builder("recallio.live.code.games.opened")
+                .description("Parties à code ouvertes")
+                .register(registry);
+        codeAttemptsFailed = Counter.builder("recallio.live.code.attempts.failed")
+                .description("Codes de partie ratés : une hausse brusque est un essai en force")
+                .register(registry);
+        lobbiesExpired = Counter.builder("recallio.live.code.lobbies.expired")
+                .description("Salles d'attente à code fermées sans avoir démarré, avec du monde dedans")
                 .register(registry);
     }
 
@@ -48,5 +60,20 @@ public class MicrometerLiveMetrics implements LiveMetrics {
     @Override
     public void answerReceived() {
         answers.increment();
+    }
+
+    @Override
+    public void codeGameOpened() {
+        codeGamesOpened.increment();
+    }
+
+    @Override
+    public void codeAttemptFailed() {
+        codeAttemptsFailed.increment();
+    }
+
+    @Override
+    public void lobbyExpired() {
+        lobbiesExpired.increment();
     }
 }

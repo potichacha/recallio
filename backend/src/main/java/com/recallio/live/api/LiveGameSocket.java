@@ -20,7 +20,8 @@ import java.util.UUID;
  * répondre) passent par l'API REST ({@link LiveGamesResource}) : le WebSocket ne sert qu'à recevoir.
  *
  * <p>L'ouverture est authentifiée par le même JWT que l'API REST, transmis par le sous-protocole ; un refus ferme la
- * connexion avec un code applicatif (4404, 4409, 4422).
+ * connexion avec un code applicatif (4404, 4409, 4422). Une partie à code s'ouvre à qui y a sa place, pour avoir donné
+ * son code (ADR 0080) ; si sa salle d'attente ferme sans que la partie démarre, ses connexions sont fermées (4410).
  */
 @WebSocket(path = "/api/v1/live/{gameId}", endpointId = LiveGameSocket.ENDPOINT_ID)
 @Authenticated
@@ -33,6 +34,9 @@ public class LiveGameSocket {
 
     static final int CLOSE_CONFLICT = 4409;
     static final int CLOSE_REFUSED = 4422;
+
+    /** La salle d'attente d'une partie à code a fermé sans que la partie démarre (ADR 0080). */
+    static final int CLOSE_GONE = 4410;
 
     /** L'utilisateur de la connexion, gardé pour son départ : à la fermeture, la requête d'ouverture est loin. */
     private static final TypedKey<UUID> USER_ID = new TypedKey<>("userId");
