@@ -28,6 +28,7 @@ const MEMBER_PAGES = [
   '/learn',
   '/learn?view=catalog',
   '/practice',
+  '/practice/drill',
   '/profile',
   '/profile/subjects',
   '/profile/settings',

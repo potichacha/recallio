@@ -4,7 +4,7 @@
  * cible fait au moins 44 px de haut ; l'action principale d'un écran (`lg`) en fait 56, comme sur les maquettes.
  */
 export type ButtonVariant =
-  'primary' | 'secondary' | 'ghost' | 'quiet' | 'success' | 'sun' | 'danger'
+  'primary' | 'secondary' | 'ghost' | 'quiet' | 'success' | 'sun' | 'practice' | 'danger'
 export type ButtonSize = 'lg' | 'md' | 'sm'
 
 const BASE =
@@ -21,6 +21,8 @@ const VARIANTS: Record<ButtonVariant, string> = {
     'bg-success text-on-success shadow-press-success hover:bg-success-strong active:shadow-none',
   // Le jaune, sur la carte « Aujourd'hui » : la seule action en tête de l'accueil.
   sun: 'bg-sun text-on-sun shadow-press-sun active:shadow-none',
+  // Le bleu de la porte « S'entraîner » (ADR 0077) : l'action principale de la révision intensive.
+  practice: 'bg-info text-on-info shadow-press-info active:shadow-none',
   // Une action qui ne se rattrape pas : en contour, pour ne pas attirer le clic.
   danger: 'border-2 border-danger-line bg-surface text-danger-strong hover:bg-danger-soft',
 }

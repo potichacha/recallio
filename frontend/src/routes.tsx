@@ -45,11 +45,14 @@ function page<Name extends string, M extends Record<Name, ComponentType>>(
 export const accountPages: RouteObject[] = [
   // « Ta progression » (ADR 0077) : ce que l'accueil ne montre plus, atteint par la série et l'XP de l'en-tête.
   { path: 'progress', ...page(() => import('./dashboard/ProgressPage'), 'ProgressPage') },
-  // La porte « S'entraîner » (ADR 0077) : l'examen blanc et le carnet d'erreurs de chaque sujet suivi.
+  // La porte « S'entraîner » (ADR 0077) : la révision intensive, puis l'examen blanc et le carnet d'erreurs de chaque
+  // sujet suivi.
   {
     path: 'practice',
     ...page(() => import('./practice/PracticeDoorPage'), 'PracticeDoorPage'),
   },
+  // La révision intensive (ADR 0078) : ses réglages, ses questions sans fin et son bilan, sur une seule adresse.
+  { path: 'practice/drill', ...page(() => import('./practice/DrillPage'), 'DrillPage') },
   {
     path: 'subjects/:slug/course',
     ...page(() => import('./pages/LearningPathPage'), 'LearningPathPage'),

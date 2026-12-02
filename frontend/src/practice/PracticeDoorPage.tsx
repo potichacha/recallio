@@ -1,4 +1,4 @@
-import { CaretRight, NotePencil, Timer, type Icon } from '@phosphor-icons/react'
+import { CaretRight, Lightning, NotePencil, Timer, type Icon } from '@phosphor-icons/react'
 import { Link } from 'react-router'
 import { useSubjects } from '../api/content'
 import { useProfile } from '../api/profile'
@@ -9,9 +9,10 @@ import { button } from '../components/ui/button'
 import { card } from '../components/ui/card'
 import { DoorBanner } from '../components/ui/DoorBanner'
 import { heading } from '../components/ui/typography'
+import { DRILL_PATH } from './drillSettings'
 import { mistakesPath } from './mistakesPath'
 
-/** Ce qu'un sujet suivi propose pour s'entraîner, en attendant la révision intensive (étape 6 de la refonte). */
+/** Ce que chaque sujet suivi propose pour s'entraîner, sous la révision intensive. */
 const WAYS: { icon: Icon; title: string; text: string; to: (subject: string) => string }[] = [
   {
     icon: Timer,
@@ -28,8 +29,9 @@ const WAYS: { icon: Icon; title: string; text: string; to: (subject: string) => 
 ]
 
 /**
- * S'entraîner (ADR 0077) : pour chaque sujet suivi, l'examen blanc (ADR 0044) et le carnet d'erreurs (ADR 0057). Rien
- * de ce qu'on fait ici n'écrit dans la répétition espacée. Qui ne suit encore aucun sujet est conduit à les choisir.
+ * S'entraîner (ADR 0077) : la révision intensive (ADR 0078), des questions sans fin sur plusieurs sujets ; puis, pour
+ * chaque sujet suivi, l'examen blanc (ADR 0044) et le carnet d'erreurs (ADR 0057). Rien de ce qu'on fait ici n'écrit
+ * dans la répétition espacée. Qui ne suit encore aucun sujet est conduit à les choisir.
  */
 export function PracticeDoorPage() {
   const profile = useProfile()
@@ -42,9 +44,29 @@ export function PracticeDoorPage() {
     <section className="flex flex-col gap-5">
       <DoorBanner door="practice" eyebrow="S’entraîner" title="Comme en entretien">
         <p className="max-w-xs text-[0.9375rem] leading-[1.4] font-bold text-info-soft">
-          Un examen blanc chronométré, et tes erreurs de la semaine à refaire.
+          Des questions sans fin, un examen blanc, et tes erreurs de la semaine à refaire.
         </p>
       </DoorBanner>
+      <Link
+        to={DRILL_PATH}
+        className={`flex items-center gap-3 ${card()} motion-safe:transition-transform motion-safe:duration-75 motion-safe:active:translate-y-1`}
+      >
+        <span
+          aria-hidden="true"
+          className="flex size-13 shrink-0 items-center justify-center rounded-2xl bg-info text-on-info"
+        >
+          <Lightning weight="fill" className="size-7" />
+        </span>
+        <span className="flex flex-1 flex-col">
+          <span className="text-[1.1875rem] font-black tracking-[-0.0125rem]">
+            Révision intensive
+          </span>{' '}
+          <span className="text-[0.8125rem] leading-snug font-bold text-ink-muted">
+            Des questions sans fin, sur un à cinq sujets mélangés, corrigées une à une.
+          </span>
+        </span>
+        <CaretRight weight="bold" aria-hidden className="size-5 shrink-0 text-ink-muted" />
+      </Link>
       {profile.isPending && <LoadingState label="Chargement de tes sujets…" shape="tiles" />}
       {profile.isError && (
         <ErrorState
