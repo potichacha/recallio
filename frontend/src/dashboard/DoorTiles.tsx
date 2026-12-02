@@ -63,7 +63,8 @@ function DoorTile({
 
 /**
  * Les deux autres portes, sous la carte dominante de l'accueil (ADR 0077) : « S'entraîner » en bleu, « Jouer » en
- * jaune. Leur texte dit ce qu'on y trouve aujourd'hui : la révision intensive et les parties à code arrivent plus tard.
+ * jaune. Leur texte dit ce qu'on y trouve aujourd'hui : la révision intensive est là, les parties à code arrivent plus
+ * tard.
  */
 export function DoorTiles() {
   return (
@@ -73,7 +74,7 @@ export function DoorTiles() {
         className="bg-info-soft shadow-tile-practice"
         badge={<PracticeBadge />}
         title="S’entraîner"
-        text="Un examen blanc, et tes erreurs à refaire"
+        text="Des questions sans fin, comme en entretien"
       />
       <DoorTile
         to="/play"
