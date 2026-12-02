@@ -4,6 +4,8 @@ import com.recallio.gamification.domain.ActivityRepository;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -82,6 +84,31 @@ public class JpaActivityRepository implements ActivityRepository {
                 .map(Object[].class::cast)
                 .map(row -> new DailyActivity(toLocalDate(row[0]), ((Number) row[1]).intValue(), (Boolean) row[2]))
                 .toList();
+    }
+
+    @Override
+    public Map<UUID, List<DailyActivity>> between(Collection<UUID> userIds, LocalDate from, LocalDate to) {
+        if (userIds.isEmpty()) {
+            return Map.of();
+        }
+        List<?> rows = entityManager
+                .createNativeQuery("""
+                        select user_id, local_date, cards_reviewed, goal_reached from daily_activity
+                        where user_id = any(cast(:userIds as uuid[])) and local_date between :from and :to
+                        order by user_id, local_date
+                        """)
+                .setParameter("userIds", userIds.toArray(UUID[]::new))
+                .setParameter("from", from)
+                .setParameter("to", to)
+                .getResultList();
+        Map<UUID, List<DailyActivity>> days = new HashMap<>();
+        for (Object row : rows) {
+            Object[] columns = (Object[]) row;
+            days.computeIfAbsent((UUID) columns[0], _ -> new ArrayList<>())
+                    .add(new DailyActivity(
+                            toLocalDate(columns[1]), ((Number) columns[2]).intValue(), (Boolean) columns[3]));
+        }
+        return days;
     }
 
     @Override

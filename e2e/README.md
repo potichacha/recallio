@@ -18,6 +18,7 @@ d'intégration, sans les remplacer : un parcours par fonctionnalité clé, pas u
 | Donner une date d'entretien à Go depuis « Ta progression », voir le compte à rebours et les notions de la semaine, retirer la date | `tests/interview-countdown.spec.ts` |
 | Jouer le défi Go du jour jusqu'au bout, voir son score, les chiffres du jour et « Partager », le retrouver en rechargeant          | `tests/daily-challenge.spec.ts`     |
 | Passer le test de niveau de Go jusqu'au bout, voir les domaines sautés, puis annuler le test                                       | `tests/level-check.spec.ts`         |
+| Créer un lot d'un code d'accès en admin, l'activer depuis un autre compte, voir « Plus » actif, puis révoquer le lot               | `tests/plus.spec.ts`                |
 | Aucune violation grave d'accessibilité (axe-core, WCAG 2.2 A et AA) sur les pages principales                                      | `tests/accessibility.spec.ts`       |
 | Lire les mentions légales et la politique de confidentialité sans compte, avec l'éditeur et le contact donnés au conteneur         | `tests/legal.spec.ts`               |
 | Voir la page de connexion de Keycloak au thème de Recallio, en français, et aller de l'inscription aux deux pages légales          | `tests/keycloak-theme.spec.ts`      |

@@ -81,7 +81,8 @@ flowchart TB
 | `platform` est utilisable par tous | Évite de dupliquer le transverse dans chaque module. |
 
 **Modules prévus** : `content`, `review`, `user` et `gamification` (phase 1), `group` (phase 2),
-`live` (phase 3), `feedback`, `ranked` et `notification` (phase 3 ter), `organization` (phase 4).
+`live` (phase 3), `feedback`, `ranked` et `notification` (phase 3 ter), `entitlement` et `friend` (refonte « trois
+portes »), `organization` (phase 4).
 
 ### Module `content` (en place)
 
@@ -160,6 +161,7 @@ flowchart LR
 | `domain.stats.CardCounts` | Cartes vues, maîtrisées (stabilité ≥ 21 jours, seuil « mature » d'Anki), dues maintenant et aujourd'hui. |
 | `api.ReviewStatsResource` | `GET /api/v1/me/review-stats` : totaux, puis progression par sujet suivi et par thème (tableau de bord), avec la maîtrise des notions et l'indice de préparation de chaque sujet. |
 | `SkillProfiles` (package racine), `application.SkillProfileService` | **API publique** : les compétences d'un utilisateur par sujet, le vérifié (exercices réussis, réponses corrigées, notions du Tour) séparé du déclaré (maîtrise, préparation), pour le profil public (ADR 0043). |
+| `TourLessons` (package racine), `application.TourProgressService` | **API publique** : les notions du Tour qu'un utilisateur a validées entre deux instants, pour la quête à deux des amis (ADR 0081). |
 | `application.MockExamService`, `api.MockExamsResource`, `domain.exam.MockExamDraw` | L'examen blanc (ADR 0044) : `POST /api/v1/me/mock-exams`, une question par notion à chaque tour, les essentielles d'abord ; une minute par question, mesurée par le serveur ; `POST …/{id}/submission`, la note et le corrigé. Tables `mock_exam` et `mock_exam_question` ; ni le journal, ni FSRS, ni l'XP ne voient les réponses. |
 | `domain.track.Readiness` | L'indice de préparation d'un sujet (ADR 0041) : ses notions essentielles acquises comptent pour moitié, maîtrisées en entier ; prêt à partir de 80 %. |
 | `application.InterviewService`, `api.InterviewsResource`, `domain.interview.InterviewCountdown` | Le compte à rebours avant l'entretien (ADR 0066), une date par sujet suivi (table `interview_plan` : la date, le jour où elle a été fixée, la ligne de départ). `GET /api/v1/me/interviews` : pour chaque sujet suivi qui a une date, les jours qui restent, l'avance ou le retard, les notions essentielles de la semaine et les semaines suivantes, recalculés d'après la maîtrise ; `PUT …/{s}` fixe ou change la date (le plan repart d'aujourd'hui), `DELETE …/{s}` la retire. |
@@ -213,6 +215,7 @@ flowchart LR
 | `application.AchievementTracker` | Débloque les succès au fil des mêmes événements et de `QuestCompleted` ; table `achievement`, une ligne par succès, jamais retirée. |
 | `api.QuestsResource`, `api.AchievementsResource` | `GET /api/v1/me/quests` et `GET /api/v1/me/achievements`. |
 | `application.PublicSkillProfileService`, `api.PublicProfilesResource` | Le profil public (ADR 0043), `GET /api/v1/public-profiles/{adresse}` sans compte : `user.PublicProfiles`, le vérifié et le déclaré par `review.SkillProfiles`, puis le niveau, la série et les succès. |
+| `DailyActivities`, `DuoQuestRewards` (package racine), `application.FriendActivityService` | **API publique**, pour le module `friend` (ADR 0081) : les jours actifs de plusieurs comptes sur une période (le jour, les cartes, l'objectif atteint), et l'XP d'une quête à deux, écrite dans le registre une fois par compte et par semaine. |
 | `domain.RetentionReport`, `application.RetentionService`, `api.AdminRetentionResource` | La rétention (ADR 0050), `GET /api/v1/admin/retention`, rôle admin : la part des joueurs revenus réviser 1, 7 et 30 jours après leur premier jour actif, calculée sur `daily_activity`. |
 | `application.FunnelRecorder`, `api.FunnelVisitsResource` | Le parcours mesuré (ADR 0064) : la visite (`POST /api/v1/funnel/visits`, sans compte), l'essai (`review.TrialStarted`), le compte (`user.AccountCreated`) et la première révision (`CardReviewed`, après `ActivityRecorder`), dans la table `funnel_event`, sans identifiant d'utilisateur. |
 | `domain.funnel.FunnelReport`, `application.FunnelService`, `api.AdminFunnelResource` | `GET /api/v1/admin/funnel`, rôle admin : chaque étape des huit dernières semaines ISO (en UTC), et le taux de passage de l'une à la suivante. |
@@ -337,13 +340,32 @@ flowchart LR
 | `application.PlusService`, `AccessCodeBatchService` | Lire le droit, vérifier un code, l'utiliser (le code puis le droit sont verrouillés : jamais plus d'utilisations que prévu) ; pour un admin, créer un lot (ses codes ne sont rendus qu'une fois), les lister, en révoquer un. |
 | `api.PlusResource`, `api.AdminAccessCodeBatchesResource` | `GET /api/v1/me/plus`, `POST …/access-code-checks`, `POST …/redemptions` ; `POST` et `GET /api/v1/admin/access-code-batches`, `GET …/{id}`, `PUT …/{id}/revocation` (rôle admin). |
 
+### Module `friend` (en place, refonte « trois portes »)
+
+Les amis (ADR 0081). Le module n'a pas d'API publique : aucun autre ne dépend de lui. Il ne garde que les amitiés, le
+lien d'invitation et les quêtes à deux ; la série à deux et la ligue se calculent à la lecture.
+
+| Élément | Rôle |
+|---|---|
+| `domain.FriendInvitationToken`, `FriendInvitation` | Le lien d'invitation : 192 bits tirés par `SecureRandom`, dont la base ne garde que l'empreinte SHA-256 ; un seul par compte, valable 7 jours, que plusieurs personnes peuvent ouvrir. |
+| `domain.InvitationAttempts` | Dix liens ratés par heure et par compte, puis un 429, même avec un lien valide. |
+| `domain.Friendship` | Une amitié, réciproque, sous un seul identifiant : c'est lui que l'API montre, jamais celui du compte de l'ami. 50 amis au plus. |
+| `domain.DuoStreak` | La série à deux : les jours consécutifs tenus par les deux amis, chacun dans son fuseau. Un jour pas encore fini ne casse rien ; un gel de streak ne compte pas. |
+| `domain.FriendLeague`, `FriendWeek` | La ligue de la semaine : les jours tenus (0 à 7) et rien d'autre ; les ex æquo partagent leur rang. |
+| `domain.DuoQuest`, `DuoQuestKind` | La quête à deux : des leçons, des cartes ou des jours tenus, les deux parts additionnées ; proposée, acceptée, terminée. Une par compte et par semaine. |
+| `application.FriendInvitationService` | Créer, remplacer, révoquer son lien ; dire qui invite ; accepter (le lien est verrouillé : la limite d'amis de celui qui invite n'est pas dépassée). |
+| `application.FriendService`, `FriendCircles` | Les amis avec leur série et leurs jours de la semaine, la ligue, retirer un ami (pour les deux). `FriendCircles` lit les noms, les fuseaux et les jours tenus par `user.UserDirectory` et `gamification.DailyActivities`. |
+| `application.DuoQuestService`, `DuoQuestScorer`, `DuoQuestTracker` | Proposer, accepter, refuser, abandonner. La part de chacun se relit dans sa semaine (`gamification.DailyActivities`, `review.TourLessons`) ; l'observateur de `review.CardReviewed` et `review.TourNotionValidated` termine la quête et attribue l'XP par `gamification.DuoQuestRewards`. |
+| `api.FriendsResource`, `FriendInvitationResource`, `DuoQuestsResource` | `GET /api/v1/me/friends`, `GET …/league`, `POST` (accepter un lien), `DELETE …/{friendshipId}` ; `GET`, `POST`, `DELETE /api/v1/me/friend-invitation`, `POST …/checks` ; `GET` et `POST /api/v1/me/duo-quests`, `PUT …/{id}/acceptance`, `DELETE …/{id}`. Le jeton voyage dans le corps de la requête. |
+
 Les dépendances entre modules vont dans un seul sens : `gamification` → `review` (événement) → `content`, `user` ;
 `gamification` → `user` (événement `AccountCreated`) ;
 `review` → `group` → `content`, `user` ;
 `gamification` → `group` (classement des groupes), `ranked` (le rang du profil public) ; `live` → `group` (les parties de groupe seulement), `content`, `user` ;
 `feedback` → `content`, `user` ; `ranked` → `content`, `user`, `review` (événement) ;
 `notification` → `user`, `gamification` ;
-`entitlement` → `user` ; `review` → `entitlement`.
+`entitlement` → `user` ; `review` → `entitlement` ;
+`friend` → `user`, `gamification` (`DailyActivities`, `DuoQuestRewards`), `review` (`TourLessons`, événements).
 
 Le module transverse `platform` fournit les identifiants (`IdGenerator`, UUID v7), l'horloge (`Clock`),
 la pagination (`Page`) et la traduction des erreurs en Problem Details (RFC 9457).

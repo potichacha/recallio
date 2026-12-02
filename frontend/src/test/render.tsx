@@ -94,10 +94,17 @@ export const TEST_LEADERBOARD = {
   entries: [] as unknown[],
 }
 
-/** Ce que l'en-tête charge dès qu'un utilisateur est connecté : son profil et sa progression. */
+/** Un compte qui n'a jamais eu Plus (ADR 0079). */
+export const TEST_PLUS = { active: false, daysLeft: 0 }
+
+/**
+ * Ce que l'en-tête et le menu chargent dès qu'un utilisateur est connecté : son profil, sa progression et son droit
+ * « Plus ».
+ */
 export const SIGNED_IN_API: Record<string, StubResponse> = {
   '/api/v1/me': { body: TEST_PROFILE },
   '/api/v1/me/progress': { body: TEST_PROGRESS },
+  '/api/v1/me/plus': { body: TEST_PLUS },
 }
 
 /**

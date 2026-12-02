@@ -323,6 +323,11 @@ class ReviewQueueServiceTest {
         }
 
         @Override
+        public long validatedBetween(UUID userId, Instant from, Instant to) {
+            return 0;
+        }
+
+        @Override
         public Set<UUID> validated(UUID userId, Collection<UUID> notionIds) {
             return Set.of();
         }

@@ -118,6 +118,11 @@ export function PrivacyPolicyPage() {
               WHILE_ACCOUNT,
             ],
             [
+              'Tes amis',
+              'Pour réviser avec des amis : avec qui tu es ami et depuis quand, ton lien d’invitation (une empreinte de son jeton et sa date d’expiration, jamais le jeton lui-même), le nombre de liens que tu as ouverts sans succès, avec l’heure du premier, pour bloquer les essais à la chaîne, et tes quêtes à deux. On ne devient amis que par ce lien : personne ne peut te chercher par ton nom ou ton adresse e-mail. Qui ouvre ton lien voit ton nom affiché. Un ami voit ton nom affiché, les jours de la semaine où tu as tenu ton objectif, la série que vous tenez à deux, et ta part de votre quête à deux. Il ne voit ni tes sujets, ni ton XP, ni ton profil, qui reste privé tant que tu ne l’ouvres pas.',
+              'Tant que ton compte existe, ou jusqu’à ce que l’un de vous retire l’autre : l’amitié et vos quêtes à deux sont alors effacées pour les deux',
+            ],
+            [
               'Tes groupes',
               'Pour réviser à plusieurs : les groupes dont tu es membre, les défis que tu lances, tes réponses, tes résultats aux parties en direct. Les autres membres voient ton nom affiché et ta place au classement.',
               'Tant que ton compte existe ; ce qui a été joué à plusieurs reste ensuite, sans ton nom (voir « Supprimer ton compte »)',
@@ -190,8 +195,8 @@ export function PrivacyPolicyPage() {
         <LegalList>
           <li>
             <strong className="text-ink">Le service que tu demandes</strong> : ton compte, ta
-            progression, l’XP, les groupes, le classé, Recallio Plus, et le profil public si tu
-            l’actives.
+            progression, l’XP, les amis, les groupes, le classé, Recallio Plus, et le profil public
+            si tu l’actives.
           </li>
           <li>
             <strong className="text-ink">L’intérêt légitime de l’éditeur</strong> à protéger et à
@@ -292,12 +297,12 @@ export function PrivacyPolicyPage() {
           <li>
             <strong className="text-ink">Supprimer ton compte</strong> : « Supprimer mon compte »,
             au même endroit. Ta progression, ton XP, ta série, ton rang, ton profil public, tes
-            rappels et ton droit Recallio Plus sont effacés tout de suite. Ce qui a été joué à
-            plusieurs (duels, défis de groupe, parties en direct ou à code) reste, sous le nom «
-            Compte supprimé », ainsi que tes signalements : plus rien n’y mène à toi. Recallio
-            t’envoie ensuite chez Keycloak, qui te fait confirmer la suppression de ton identité ;
-            si tu y renonces, elle reste, et il faut la supprimer depuis ta page de compte ou nous
-            écrire.
+            rappels, ton droit Recallio Plus, tes amitiés et tes quêtes à deux sont effacés tout de
+            suite : tu disparais aussi de la liste de tes amis. Ce qui a été joué à plusieurs
+            (duels, défis de groupe, parties en direct ou à code) reste, sous le nom « Compte
+            supprimé », ainsi que tes signalements : plus rien n’y mène à toi. Recallio t’envoie
+            ensuite chez Keycloak, qui te fait confirmer la suppression de ton identité ; si tu y
+            renonces, elle reste, et il faut la supprimer depuis ta page de compte ou nous écrire.
           </li>
           <li>
             <strong className="text-ink">T’opposer à un traitement, ou le faire limiter</strong> :

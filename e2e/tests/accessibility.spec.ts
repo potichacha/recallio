@@ -29,6 +29,9 @@ const MEMBER_PAGES = [
   '/learn?view=catalog',
   '/practice',
   '/practice/drill',
+  // « Plus » et l'écran où l'on entre un code (ADR 0079).
+  '/plus',
+  '/plus/code',
   '/profile',
   '/profile/subjects',
   '/profile/settings',

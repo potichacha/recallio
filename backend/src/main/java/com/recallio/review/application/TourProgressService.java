@@ -3,6 +3,7 @@ package com.recallio.review.application;
 import com.recallio.content.CardDirectory;
 import com.recallio.content.CardDirectory.CardSnapshot;
 import com.recallio.content.NotionInfo;
+import com.recallio.review.TourLessons;
 import com.recallio.review.TourNotionValidated;
 import com.recallio.review.TourPageOpened;
 import com.recallio.review.domain.AnswerMismatchException;
@@ -33,7 +34,7 @@ import org.jspecify.annotations.Nullable;
  */
 @ApplicationScoped
 @Transactional(Transactional.TxType.SUPPORTS)
-public class TourProgressService {
+public class TourProgressService implements TourLessons {
 
     private final CardDirectory cards;
     private final TourProgressRepository progress;
@@ -55,6 +56,11 @@ public class TourProgressService {
         this.clock = clock;
         this.pageOpened = pageOpened;
         this.notionValidated = notionValidated;
+    }
+
+    @Override
+    public long validatedBetween(UUID userId, Instant from, Instant to) {
+        return progress.validatedBetween(userId, from, to);
     }
 
     /**

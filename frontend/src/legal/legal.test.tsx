@@ -205,6 +205,26 @@ describe('the privacy policy (ADR 0074)', () => {
     )
   })
 
+  // Les amis (ADR 0081) : ce que le code garde, et ce qu'un ami voit, rien de plus.
+  it('says what friends keep and what a friend sees: a name and held days, never the profile', async () => {
+    stubApi({})
+    renderAt('/confidentialite')
+
+    const friends = await screen.findByRole('rowheader', { name: 'Tes amis' })
+    expect(friends.closest('tr')).toHaveTextContent(
+      /ton lien d’invitation \(une empreinte de son jeton et sa date d’expiration, jamais le jeton lui-même\)/,
+    )
+    expect(friends.closest('tr')).toHaveTextContent(
+      /personne ne peut te chercher par ton nom ou ton adresse e-mail/,
+    )
+    expect(friends.closest('tr')).toHaveTextContent(
+      /Un ami voit ton nom affiché, les jours de la semaine où tu as tenu ton objectif, la série que vous tenez à deux, et ta part de votre quête à deux\. Il ne voit ni tes sujets, ni ton XP, ni ton profil/,
+    )
+    expect(friends.closest('tr')).toHaveTextContent(
+      /l’amitié et vos quêtes à deux sont alors effacées pour les deux/,
+    )
+  })
+
   it('names the publisher as the one responsible when a name is given', async () => {
     serve(LEGAL_PUBLISHER_TAG, 'Alice Martin')
     serve(LEGAL_CONTACT_EMAIL_TAG, CONTACT)

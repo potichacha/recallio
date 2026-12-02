@@ -243,8 +243,11 @@ describe('the settings of the intensive review (ADR 0077, 0078)', () => {
     expect(wall).toHaveTextContent('Tu as fait tes 20 questions gratuites d’aujourd’hui.')
     expect(wall).toHaveTextContent('Ça repart demain')
     expect(screen.queryByRole('button', { name: 'Lancer' })).not.toBeInTheDocument()
-    // L'écran « Plus » est l'étape 9 : aucun lien n'y mène encore.
-    expect(within(wall).queryByRole('link')).not.toBeInTheDocument()
+    // Le mur mène à l'écran « Plus » (ADR 0079), qui lève la limite.
+    expect(within(wall).getByRole('link', { name: 'Illimité avec Plus' })).toHaveAttribute(
+      'href',
+      '/plus',
+    )
   })
 
   it('still opens when the usage of the day does not load', async () => {
