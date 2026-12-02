@@ -34,9 +34,13 @@ test.describe('Navigation (ADR 0077)', () => {
     await expect(page).toHaveURL(/\/review$/)
     await expect(destination('Apprendre')).toHaveAttribute('aria-current', 'page')
 
-    // S'entraîner : l'examen blanc et le carnet d'erreurs de chaque sujet suivi.
+    // S'entraîner : la révision intensive, puis l'examen blanc et le carnet d'erreurs de chaque sujet suivi.
     await destination('S’entraîner').click()
     await expect(page.getByRole('heading', { level: 1, name: 'Comme en entretien' })).toBeVisible()
+    await expect(page.getByRole('link', { name: /^Révision intensive/ })).toHaveAttribute(
+      'href',
+      '/practice/drill',
+    )
     const java = page.getByRole('region', { name: 'Java' })
     await expect(java.getByRole('link', { name: /^Carnet d’erreurs/ })).toBeVisible()
     await java.getByRole('link', { name: /^Examen blanc/ }).click()

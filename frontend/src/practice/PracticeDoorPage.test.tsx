@@ -44,12 +44,18 @@ describe('the door « S’entraîner » (ADR 0077)', () => {
     expect(screen.queryByRole('region', { name: 'Rust' })).not.toBeInTheDocument()
   })
 
-  it('does not announce the intensive review, which does not exist yet', async () => {
-    stubApi({ ...SIGNED_IN_API, ...CATALOGUE })
+  it('opens the intensive review, even for who follows no subject', async () => {
+    stubApi({
+      ...SIGNED_IN_API,
+      ...CATALOGUE,
+      '/api/v1/me': { body: { ...TEST_PROFILE, followedSubjects: [] } },
+    })
     renderAt('/practice', signedIn())
 
-    await screen.findByRole('region', { name: 'Java' })
-    expect(screen.getByRole('main')).not.toHaveTextContent(/intensive|sans fin/i)
+    expect(await screen.findByRole('link', { name: /^Révision intensive/ })).toHaveAttribute(
+      'href',
+      '/practice/drill',
+    )
   })
 
   it('leads who follows no subject to choose some', async () => {

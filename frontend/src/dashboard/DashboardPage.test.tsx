@@ -271,8 +271,8 @@ describe('the home of a signed-in user (ADR 0077)', () => {
     const main = within(screen.getByRole('main'))
     const practice = await main.findByRole('link', { name: /^S’entraîner/ })
     expect(practice).toHaveAttribute('href', '/practice')
-    // La révision intensive n'existe pas encore : la tuile ne l'annonce pas.
-    expect(practice).toHaveTextContent('Un examen blanc, et tes erreurs à refaire')
+    // La tuile annonce la révision intensive, comme sur la planche.
+    expect(practice).toHaveTextContent('Des questions sans fin, comme en entretien')
     expect(main.getByRole('link', { name: /^Jouer/ })).toHaveAttribute('href', '/play')
   })
 
