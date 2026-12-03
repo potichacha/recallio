@@ -13,6 +13,7 @@ import {
   type Profile,
 } from '../api/profile'
 import { useSession } from '../auth/session'
+import { FriendsProfileLine } from '../friends/FriendsProfileLine'
 import { PlusProfileLine } from '../plus/PlusProfileLine'
 import { AccountDataSection } from '../components/AccountDataSection'
 import { AchievementList } from '../components/AchievementList'
@@ -246,6 +247,7 @@ export function ProfilePage() {
             </p>
           )}
           <PlusProfileLine />
+          <FriendsProfileLine />
           <ProfileForm profile={profile.data} />
           <PublicProfileForm />
           <AchievementList />

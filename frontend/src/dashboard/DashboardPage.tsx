@@ -10,6 +10,7 @@ import { ErrorState } from '../components/states/ErrorState'
 import { loadSessionSettings } from '../review/sessionSettings'
 import { DoorTiles } from './DoorTiles'
 import { DueReviewsCard } from './DueReviewsCard'
+import { FriendsCard } from './FriendsCard'
 import { LearnCard } from './LearnCard'
 import { QuestCard } from './QuestsPanel'
 import { ricoWord } from './ricoWord'
@@ -17,8 +18,8 @@ import { ricoWord } from './ricoWord'
 /**
  * L'accueil d'un utilisateur connecté (ADR 0077, qui révise celui de l'ADR 0058). Rico salue et dit un mot de la
  * journée ; puis les révisions du jour, s'il y en a ; la carte dominante, qui reprend la leçon du sujet en cours ; les
- * deux autres portes ; et la quête du jour. Sur un grand écran, les révisions et la quête passent dans une colonne à
- * droite. La série et l'XP sont dans l'en-tête, et mènent à « Ta progression », qui garde le reste : l'objectif du
+ * deux autres portes ; l'entrée de l'écran « Amis » ; et la quête du jour. Sur un grand écran, les révisions et la quête
+ * passent dans une colonne à droite. La série et l'XP sont dans l'en-tête, et mènent à « Ta progression », qui garde le reste : l'objectif du
  * jour, le calendrier, la progression par sujet. Un nouveau venu ne voit aucun bloc à zéro.
  */
 export function DashboardPage() {
@@ -87,6 +88,8 @@ export function DashboardPage() {
         )}
         <DoorTiles />
       </div>
+
+      <FriendsCard />
 
       {quests.data && (
         <QuestCard
