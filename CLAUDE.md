@@ -127,7 +127,7 @@ Modules prévus (créés au fur et à mesure des phases, pas tous dès le dépar
 | `user` | profil utilisateur lié à l'identité OIDC, préférences (fuseau horaire) | 1 |
 | `gamification` | XP, streaks, succès ; rétention et parcours des visiteurs, pour les admins (ADR 0050, 0064) | 1 |
 | `group` | groupes, membres, invitations, réglages, classements | 2 |
-| `live` | parties synchronisées en temps réel : celles d'un groupe, et les parties à code (ADR 0080) | 3 |
+| `live` | parties synchronisées en temps réel : celles d'un groupe, et les parties à code (ADR 0080), où l'on joue aussi en invité (ADR 0082) | 3 |
 | `feedback` | signalements d'erreurs dans le contenu (ADR 0042) | 3 ter |
 | `ranked` | classé : cotes Glicko-2 des joueurs et des cartes, rangs, duels, saisons (ADR 0046) | 3 ter |
 | `notification` | rappels par notification Web Push, sur acceptation (ADR 0047) | 3 ter |
@@ -173,12 +173,12 @@ Si une règle devient gênante, on en discute et on consigne l'exception dans un
 - Les endpoints qui modifient la progression (enregistrer une réponse) sont **idempotents** (identifiant de requête côté client) pour supporter les retries sur mobile.
 
 ### 4.5 Sécurité
-- Toutes les routes sauf la santé, le contenu public (catalogue, Tour, plan du site : ADR 0065), l'essai sans compte (ADR 0050) et la visite de la page publique (ADR 0064) nécessitent un JWT valide. La page du défi du jour s'ouvre sans compte, pour un lien partagé ; ses routes en demandent un (ADR 0067).
+- Toutes les routes sauf la santé, le contenu public (catalogue, Tour, plan du site : ADR 0065), l'essai sans compte (ADR 0050) et la visite de la page publique (ADR 0064) nécessitent un JWT valide. Une partie à code se cherche, se rejoint et se joue aussi en invité (ADR 0082) : un jeton opaque, pour une seule partie, sans cookie ; un invité n'atteint rien d'autre. La page du défi du jour s'ouvre sans compte, pour un lien partagé ; ses routes en demandent un (ADR 0067).
 - Autorisation vérifiée **côté serveur pour chaque ressource** (un utilisateur ne lit que sa progression, un membre ne voit que ses groupes).
 - Chacun peut télécharger ses données et supprimer son compte ; un module qui garde des données personnelles implémente `PersonalData` (ADR 0056). La politique de confidentialité dit ce que le code garde : une donnée, un stockage ou un prestataire de plus s'y reporte (ADR 0074).
 - Secrets uniquement en variables d'environnement, jamais dans le dépôt.
 - Dépendances surveillées (Renovate ou Dependabot), scan des images en CI.
-- En-têtes de sécurité et CORS configurés explicitement ; Content-Security-Policy et limite de débit des requêtes sans compte dans nginx (ADR 0054).
+- En-têtes de sécurité et CORS configurés explicitement ; Content-Security-Policy et limite de débit des requêtes sans compte dans nginx, dont les codes de partie (ADR 0054, 0082).
 
 ### 4.6 Documentation vivante
 - `README.md` : comment lancer le projet en local en moins de cinq minutes.
@@ -361,6 +361,7 @@ La relecture d'un sujet déjà rédigé se fait par couches :
 - Partie synchronisée façon quiz, sur un sujet choisi par l'hôte : un hôte lance, les membres rejoignent, chaque question a un chrono court, points selon la justesse et la rapidité, classement en direct.
 - Tous les formats à choix, corrigés par le serveur (ADR 0063).
 - Une **partie à code** (ADR 0080) se joue hors d'un groupe : de 1 à 5 sujets publiés, un code à six chiffres valable jusqu'au départ, des réglages que l'hôte change en salle d'attente (nombre de questions, temps par question), un hôte qui joue ou qui présente, « Passer à la réponse », et « rejouer » avec les mêmes joueurs.
+- Elle se rejoint aussi **sans compte** (ADR 0082), avec un pseudo, sauf si l'hôte la réserve aux comptes. L'hôte a toujours un compte ; un invité ne règle, ne lance ni ne rejoue, et ne devient jamais l'hôte. Son résultat est gardé sous « Invité », sans son pseudo.
 
 ### 6.6 Le Tour (phase 3 quater, ADR 0037)
 - Deux publics : quelqu'un qui programme déjà dans un autre langage suit le Tour de ce langage, au niveau du Go Tour ; quelqu'un qui n'a jamais programmé suit « Programmer de zéro ».
@@ -644,7 +645,7 @@ Le produit se raconte en trois portes : **Apprendre** (un chemin de leçons cour
 5. ✅ **La révision et l'exercice** dans le nouveau style : la carte, ses verdicts, l'exercice de code (« Essayer », puis « Rendre ») et ses tests, dans leur encart (note du 2026-12-01 dans l'ADR 0077).
 6. ✅ **La révision intensive** : plusieurs sujets, sans fin, corrigée par le serveur, « formuler d'abord », un bilan par notion ; rien dans FSRS (ADR 0078, qui prolonge l'ADR 0038). Le serveur : `GET /api/v1/me/drill/questions` (un tirage par graine, sans état), `POST /api/v1/me/drill/checks`, `GET /api/v1/me/drill/usage`, et un compteur par jour (`drill_activity`). L'écran, à `/practice/drill` : les réglages (de 1 à 5 sujets, le poste visé, « formuler d'abord »), la question, dont la formulation ne quitte pas l'appareil, et le bilan par notion, calculé par l'écran. À la limite du jour, l'écran dit que ça repart le lendemain ; le lien vers « Plus » vient à l'étape 9.
 7. ✅ **Les parties à code** : hors d'un groupe, sur un ou plusieurs sujets, rejointes par un code à six chiffres ; les réglages, l'écran de l'hôte, le résultat après chaque réponse, le classement et son image (son ADR révise les ADR 0021 à 0024). Le serveur (ADR 0080) : le module `live` étendu, `POST /api/v1/code-games`, `/lookups` et `/joins`, les réglages, la répartition des réponses et le mouvement au classement après chaque question, `rematch`. Les écrans : « Créer une partie » (`/play/new`) et « Rejoindre avec un code » (`/play/join`) depuis la porte « Jouer » ; à `/live/<id>`, la salle d'attente et son code, la question en tuiles lettrées, le résultat après chaque réponse, l'écran de l'hôte qui présente, le podium et son image à partager, « Rejouer ».
-8. **Jouer sans compte** : un invité, pour une seule partie (son ADR, et la section 4.5).
+8. **Jouer sans compte** : un invité, pour une seule partie (son ADR, et la section 4.5). Le serveur (ADR 0082) : `lookups` et `joins` ouverts sans compte, un jeton d'invité rendu une fois (`X-Guest-Token`, et le sous-protocole du WebSocket), le réglage `guestsAllowed`, 600 codes ratés sans compte par 10 minutes, la limite de débit de nginx sur les codes. Les écrans restent à faire ; « garder mon score en créant un compte » attend.
 9. ✅ **« Plus » et les codes** : un droit attaché au compte, ouvert par des codes d'accès qu'un admin crée par lots ; il lève la limite quotidienne de la révision intensive (ADR 0079). Le serveur : le module `entitlement`, des codes de 25 caractères dont seule l'empreinte est gardée, un code donnant des jours de Plus (`POST /api/v1/me/plus/redemptions`), les lots des admins (`/api/v1/admin/access-code-batches`), et 20 réponses corrigées par jour en révision intensive sans Plus. Les écrans : « Plus » (`/plus`), qui n'annonce que ce qui existe, sans prix ni achat ; la saisie d'un code (`/plus/code`), vérifié puis activé ; les entrées depuis la révision intensive, le menu latéral et le profil ; les lots des admins (`/admin/access-codes`), dont les codes ne s'affichent qu'à la création.
 10. ✅ **Les amis** : les invitations, la série à deux, la quête à deux, la ligue de la semaine, classée sur la régularité (son ADR, `PersonalData`, la politique de confidentialité). Le serveur (ADR 0081) : le module `friend`, le lien d'invitation (`/api/v1/me/friend-invitation`), les amis et la ligue (`/api/v1/me/friends`, `/league`), la quête à deux (`/api/v1/me/duo-quests`). Les écrans : « Amis » (`/friends`, depuis l'accueil, le menu latéral et le profil), avec la série à deux, la quête à deux, la ligue et « Inviter » ; un lien d'invitation s'ouvre à `/friends/invite`, son jeton dans le fragment de l'adresse. Les notifications « À toi ! » demanderont leur ADR.
 11. **Le premier contact** : la page publique, le choix du but, le test de niveau.

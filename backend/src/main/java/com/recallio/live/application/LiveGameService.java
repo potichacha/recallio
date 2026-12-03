@@ -36,7 +36,8 @@ import org.jspecify.annotations.Nullable;
  * programme son propre réveil ({@link LiveScheduler}).
  *
  * <p>Qui n'a pas le droit de voir une partie reçoit 404 : pour celle d'un groupe, qui n'en est pas membre ; pour une
- * partie à code, qui n'y a pas sa place, faute d'avoir donné le bon code.
+ * partie à code, qui n'y a pas sa place, faute d'avoir donné le bon code. Les méthodes publiques ne connaissent que des
+ * comptes ; un invité passe par {@link GuestPlayService} (ADR 0082), qui partage avec elles la connexion et la réponse.
  *
  * <p>Pas de transaction ici : les parties vivent en mémoire, et les modules lus (group, user, content) ouvrent les leurs.
  * Le réveil d'une partie s'exécute sur la boucle d'événements, sans rien qui bloque.
@@ -137,17 +138,30 @@ public class LiveGameService {
         String name = game.isCodeGame()
                 ? UNKNOWN_PLAYER
                 : users.displayNames(List.of(user.id())).getOrDefault(user.id(), UNKNOWN_PLAYER);
-        Instant before = game.phaseEndsAt();
-        return changed(game, before, game.join(user.id(), name, clock.instant()));
+        return connect(game, user.id(), name);
     }
 
-    /** Une connexion de moins. Une partie que son dernier joueur quitte est fermée. */
-    public void leave(UUID userId, UUID gameId) {
+    /** Une connexion d'un joueur à une partie qu'il a le droit de voir : l'appelant l'a vérifié. */
+    Snapshot connect(LiveGame game, UUID playerId, String name) {
+        Instant before = game.phaseEndsAt();
+        return changed(game, before, game.join(playerId, name, clock.instant()));
+    }
+
+    /**
+     * Une connexion de moins, d'un compte ou d'un invité. Une partie que son dernier joueur quitte est fermée ; une
+     * salle d'attente où l'hôte ne laisse que des invités l'est aussi, et ses connexions avec elle (ADR 0082) : un
+     * invité ne devient pas l'hôte, personne ne pourrait la démarrer.
+     */
+    public void leave(UUID playerId, UUID gameId) {
         games.findById(gameId).ifPresent(game -> {
             Instant before = game.phaseEndsAt();
-            Snapshot snapshot = game.leave(userId, clock.instant());
+            Snapshot snapshot = game.leave(playerId, clock.instant());
             if (game.isEmpty()) {
                 games.remove(game);
+            } else if (game.isLeftToGuests()) {
+                games.remove(game);
+                events.closed(gameId);
+                metrics.lobbyLeftToGuests();
             } else {
                 changed(game, before, snapshot);
             }
@@ -185,9 +199,13 @@ public class LiveGameService {
 
     /** La réponse d'un joueur à la question en cours ; la correction n'est diffusée qu'à la fin de la question. */
     public Snapshot answer(UserRef user, UUID gameId, int questionIndex, Set<Integer> selected) {
-        LiveGame game = visibleGame(user, gameId);
+        return answer(visibleGame(user, gameId), user.id(), questionIndex, selected);
+    }
+
+    /** La réponse d'un joueur à une partie qu'il a le droit de voir : l'appelant l'a vérifié. */
+    Snapshot answer(LiveGame game, UUID playerId, int questionIndex, Set<Integer> selected) {
         Instant before = game.phaseEndsAt();
-        Snapshot answered = changed(game, before, game.answer(user.id(), questionIndex, selected, clock.instant()));
+        Snapshot answered = changed(game, before, game.answer(playerId, questionIndex, selected, clock.instant()));
         metrics.answerReceived();
         return answered;
     }
