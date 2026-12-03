@@ -52,9 +52,9 @@ function samplePath(route: RouteObject): string {
 
 /**
  * Les pages publiques qu'un moteur n'a pas à explorer : la connexion, l'essai, le défi du jour (interactif, il change
- * chaque jour) et les profils publics.
+ * chaque jour), les profils publics, et le lien d'invitation d'un ami, qu'un visiteur ouvre avant de se connecter.
  */
-const UNLISTED_PUBLIC_PAGES = ['/auth/', '/try/', '/daily/', '/u/']
+const UNLISTED_PUBLIC_PAGES = ['/auth/', '/try/', '/daily/', '/u/', '/friends/']
 
 describe('robots.txt (ADR 0065)', () => {
   it('speaks to every crawler, in a single group', () => {

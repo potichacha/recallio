@@ -170,7 +170,7 @@ export function PrivacyPolicyPage() {
             ],
             [
               'Le stockage de session',
-              'Pour rester connecté dans l’onglet : tes jetons de connexion ; et deux repères techniques (visite déjà comptée, page déjà rechargée après une mise à jour).',
+              'Pour rester connecté dans l’onglet : tes jetons de connexion ; deux repères techniques (visite déjà comptée, page déjà rechargée après une mise à jour) ; et, si tu ouvres le lien d’invitation d’un ami avant d’être connecté, le jeton de ce lien, effacé dès ton retour.',
               'Jusqu’à la fermeture de l’onglet',
             ],
             [

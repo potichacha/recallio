@@ -1,7 +1,7 @@
 import { usePageEnter } from './usePageEnter'
 import { usePageTitle } from './usePageTitle'
 import { OfflineBanner } from './states/OfflineBanner'
-import { User } from '@phosphor-icons/react'
+import { User, Users } from '@phosphor-icons/react'
 import { useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigation } from 'react-router'
 import { useProfile } from '../api/profile'
@@ -101,6 +101,27 @@ function Destination({ to, label, icon: Icon }: (typeof DESTINATIONS)[number]) {
 }
 
 /**
+ * « Amis » (ADR 0081), dans le menu latéral d'un ordinateur, sous les quatre destinations, comme sur la planche
+ * `AccueilBureau`. Pas un cinquième onglet sur un téléphone : l'accueil et le profil y mènent. Un visiteur ne le voit
+ * pas : l'écran demande un compte.
+ */
+function FriendsLink() {
+  const session = useSession()
+  const isActive = useLocation().pathname.startsWith('/friends')
+  if (session.status !== 'authenticated') return null
+  return (
+    <Link
+      to="/friends"
+      aria-current={isActive ? 'page' : undefined}
+      className={`hidden min-h-[3.125rem] items-center gap-3 rounded-[1rem] px-3.5 text-base md:flex ${isActive ? 'bg-brand-soft font-black text-brand-strong' : 'font-extrabold text-ink-soft hover:text-brand-strong'}`}
+    >
+      <Users weight={isActive ? 'fill' : 'bold'} aria-hidden className="size-6 shrink-0" />
+      Amis
+    </Link>
+  )
+}
+
+/**
  * La mise en page (ADR 0077) : sur un téléphone, un en-tête (la série, l'XP et l'avatar), la page, et une barre de
  * navigation qui flotte en bas de l'écran ; sur un ordinateur, un menu latéral à gauche de la page.
  */
@@ -150,6 +171,7 @@ export function Layout() {
                 <Destination key={destination.to} {...destination} />
               ))}
             </nav>
+            <FriendsLink />
             {/* La carte « Plus », en bas du menu ; pas pendant une session, où rien ne doit distraire. */}
             {!mode.focus && <PlusCard />}
           </div>

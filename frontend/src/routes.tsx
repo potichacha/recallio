@@ -56,6 +56,8 @@ export const accountPages: RouteObject[] = [
   // « Plus » (ADR 0079) : le droit du compte, puis l'écran où l'on entre un code. Le code n'est jamais dans l'adresse.
   { path: 'plus', ...page(() => import('./plus/PlusPage'), 'PlusPage') },
   { path: 'plus/code', ...page(() => import('./plus/AccessCodePage'), 'AccessCodePage') },
+  // « Amis » (ADR 0081) : la série à deux, la quête à deux, la ligue de la semaine, et « Inviter ».
+  { path: 'friends', ...page(() => import('./friends/FriendsPage'), 'FriendsPage') },
   {
     path: 'subjects/:slug/course',
     ...page(() => import('./pages/LearningPathPage'), 'LearningPathPage'),
@@ -159,6 +161,12 @@ export const pages: RouteObject[] = [
   {
     path: 'daily/:subject',
     ...page(() => import('./daily/DailyChallengePage'), 'DailyChallengePage'),
+  },
+  // Le lien d'invitation d'un ami (ADR 0081), qu'un visiteur ouvre avant d'avoir un compte : la page lit le jeton dans
+  // le fragment de l'adresse, le met de côté, puis demande de se connecter. Sous RequireAuth, le fragment serait perdu.
+  {
+    path: 'friends/invite',
+    ...page(() => import('./friends/FriendInvitePage'), 'FriendInvitePage'),
   },
   {
     path: 'auth/callback',

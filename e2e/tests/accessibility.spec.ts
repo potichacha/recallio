@@ -17,6 +17,8 @@ const VISITOR_PAGES = [
   '/try/go',
   '/mentions-legales',
   '/confidentialite',
+  // Le lien d'invitation d'un ami, ouvert sans compte et sans lien (ADR 0081).
+  '/friends/invite',
   '/une-adresse-qui-n-existe-pas',
 ]
 
@@ -32,6 +34,9 @@ const MEMBER_PAGES = [
   // « Plus » et l'écran où l'on entre un code (ADR 0079).
   '/plus',
   '/plus/code',
+  // « Amis », et la page où l'on colle un lien d'invitation (ADR 0081).
+  '/friends',
+  '/friends/invite',
   '/profile',
   '/profile/subjects',
   '/profile/settings',
