@@ -6,13 +6,19 @@ map $http_upgrade $connection_upgrade {
 
 # Limite de débit (ADR 0054). Une requête sans jeton est comptée par adresse IP ; une requête qui en porte un n'est pas
 # comptée ici (clé vide) : le backend la refuse si le jeton est faux, et une salle de classe derrière une même adresse
-# n'est pas bridée. Les débits sont des variables du conteneur ; les rafales sont dans les locations.
+# n'est pas bridée. Seul un en-tête « Authorization: Bearer … » compte pour un jeton (ADR 0082) : le backend ne vérifie
+# que celui-là, tout autre en-tête Authorization le laisserait traiter la requête comme anonyme, sans limite ici. Le
+# jeton d'un invité (X-Guest-Token) n'en est pas un : un invité est compté par adresse, comme tout visiteur sans compte.
+# Les débits sont des variables du conteneur ; les rafales sont dans les locations.
 map $http_authorization $anonymous_address {
-    ''      $binary_remote_addr;
-    default '';
+    "~^Bearer ." '';
+    default      $binary_remote_addr;
 }
 limit_req_zone $anonymous_address zone=public:10m rate=${RATE_LIMIT_PUBLIC};
 limit_req_zone $anonymous_address zone=trial:10m rate=${RATE_LIMIT_TRIAL};
+# Un code de partie se devine par essais (ADR 0082) : sans compte, compté par adresse. Avec un compte, c'est le backend
+# qui compte les essais ratés (ADR 0080).
+limit_req_zone $anonymous_address zone=codes:10m rate=${RATE_LIMIT_CODES};
 # Un lien d'invitation se devine par essais : compté par adresse, avec ou sans jeton.
 limit_req_zone $binary_remote_addr zone=invitations:10m rate=${RATE_LIMIT_INVITATIONS};
 limit_req_status 429;
@@ -83,6 +89,14 @@ server {
     # L'essai sans compte (ADR 0050) : chaque réponse est corrigée par le serveur.
     location ~ ^/api/v1/subjects/[^/]+/trial {
         limit_req zone=trial burst=10 nodelay;
+        proxy_pass ${BACKEND_URL};
+        include /etc/nginx/snippets/api-proxy.conf;
+    }
+
+    # Chercher le code d'une partie et la rejoindre, sans compte (ADR 0082) : une salle entière peut entrer d'un coup
+    # derrière une même adresse (la rafale), mais personne ne balaie les codes plus vite que le débit.
+    location ~ ^/api/v1/code-games/(lookups|joins)$ {
+        limit_req zone=codes burst=30 nodelay;
         proxy_pass ${BACKEND_URL};
         include /etc/nginx/snippets/api-proxy.conf;
     }

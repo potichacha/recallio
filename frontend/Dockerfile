@@ -27,8 +27,9 @@ ENV OIDC_ORIGIN=http://localhost:8180
 # L'origine publique du site, sans barre finale (https://recallio.fr, par exemple) : nginx la met dans les balises de
 # partage et dans robots.txt, dont les adresses doivent être absolues (ADR 0065). À donner aussi au backend.
 ENV PUBLIC_ORIGIN=http://localhost:3000
-# Les débits permis sans compte, par adresse IP (ADR 0054), et le proxy dont on croit l'en-tête X-Forwarded-For.
-ENV RATE_LIMIT_PUBLIC=20r/s RATE_LIMIT_TRIAL=2r/s RATE_LIMIT_INVITATIONS=1r/s TRUSTED_PROXY=127.0.0.1
+# Les débits permis sans compte, par adresse IP (ADR 0054 ; les codes de partie : ADR 0082), et le proxy dont on croit
+# l'en-tête X-Forwarded-For.
+ENV RATE_LIMIT_PUBLIC=20r/s RATE_LIMIT_TRIAL=2r/s RATE_LIMIT_INVITATIONS=1r/s RATE_LIMIT_CODES=1r/s TRUSTED_PROXY=127.0.0.1
 # Les erreurs de la PWA dans Sentry (ADR 0070) : nginx met le DSN, l'environnement et la version dans index.html, où la
 # PWA les lit à son démarrage. Sans DSN, elle ne charge rien et n'envoie rien. SENTRY_ORIGIN, l'origine du DSN, entre
 # dans la Content-Security-Policy : à accorder au DSN, comme OIDC_ORIGIN à OIDC_AUTHORITY.

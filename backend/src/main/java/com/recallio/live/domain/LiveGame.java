@@ -15,6 +15,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -31,7 +32,8 @@ import org.jspecify.annotations.Nullable;
  *   <li>la partie <em>d'un groupe</em> : un membre l'ouvre sur un sujet du groupe, les membres la rejoignent ;
  *   <li>la partie <em>à code</em> (ADR 0080) : n'importe qui l'ouvre sur un ou plusieurs sujets, avec ses réglages, et on
  *       la rejoint par son code à six chiffres. Qui a donné le bon code y a une <em>place</em>, avec son pseudo et sa
- *       couleur, et la garde : il peut se reconnecter à tout moment.
+ *       couleur, et la garde : il peut se reconnecter à tout moment. Si l'hôte le permet, on y entre aussi sans compte,
+ *       en <em>invité</em> (ADR 0082) : une place comme une autre, prouvée par un jeton, et jamais le rôle d'hôte.
  * </ul>
  *
  * <p>Dans les deux cas l'hôte la démarre, et la même question est posée à tous au même moment. Le déroulé est une machine
@@ -58,6 +60,12 @@ public final class LiveGame {
      */
     public static final Duration LOBBY_LIFETIME = Duration.ofMinutes(30);
 
+    /**
+     * Le nom d'un invité dans le résultat conservé (ADR 0082) : son pseudo ne quitte pas la mémoire de la partie, il
+     * n'aurait aucun compte d'où le faire effacer.
+     */
+    public static final String GUEST_RESULT_NAME = "Invité";
+
     private final UUID id;
     /** Absent pour une partie à code. */
     private final @Nullable UUID groupId;
@@ -67,6 +75,11 @@ public final class LiveGame {
     private final Instant createdAt;
     /** Les places d'une partie à code : qui a donné le bon code, connecté ou non. Vide pour une partie de groupe. */
     private final Map<UUID, Seat> seats = new LinkedHashMap<>();
+    /**
+     * Les invités parmi les places (ADR 0082) : pour chacun, l'empreinte du jeton qui prouve que la place est la sienne.
+     * Ils meurent avec la partie.
+     */
+    private final Map<UUID, GuestPass> guests = new LinkedHashMap<>();
 
     private final Map<UUID, Player> players = new LinkedHashMap<>();
     /** Tous ceux qui ont joué, même partis depuis : ils gardent leurs points au classement. */
@@ -93,6 +106,8 @@ public final class LiveGame {
     private UUID hostId;
     /** La partie ouverte pour « rejouer avec les mêmes joueurs », une fois celle-ci finie. */
     private @Nullable UUID rematchGameId;
+    /** Vrai quand l'hôte a quitté la salle d'attente en n'y laissant que des invités : personne ne peut la démarrer. */
+    private boolean leftToGuests;
 
     /** Une partie de groupe, sur un sujet du groupe. */
     public LiveGame(UUID id, UUID groupId, String subjectSlug, UUID hostId, Instant createdAt) {
@@ -167,9 +182,49 @@ public final class LiveGame {
         return seats.containsKey(userId);
     }
 
-    /** Les places de la partie : de quoi inviter les mêmes joueurs à la suivante. */
+    /**
+     * Les places des comptes : de quoi inviter les mêmes joueurs à la partie suivante. Un invité n'en est pas : son
+     * jeton ne vaut que pour cette partie, il rejoint la suivante par son code (ADR 0082).
+     */
     public synchronized Map<UUID, Seat> seats() {
-        return new LinkedHashMap<>(seats);
+        Map<UUID, Seat> accounts = new LinkedHashMap<>(seats);
+        accounts.keySet().removeAll(guests.keySet());
+        return accounts;
+    }
+
+    /** Vrai si la partie, en salle d'attente, se rejoint sans compte : son hôte ne l'a pas réservée aux comptes. */
+    public synchronized boolean acceptsGuests() {
+        CodeGameSettings current = settings;
+        return code != null && current != null && current.guestsAllowed() && status == LiveGameStatus.LOBBY;
+    }
+
+    /** Vrai si ce joueur est un invité de la partie. */
+    public synchronized boolean isGuest(UUID playerId) {
+        return guests.containsKey(playerId);
+    }
+
+    /**
+     * L'invité de cette partie qui détient ce jeton, s'il vaut encore. Chaque empreinte gardée est comparée, en temps
+     * constant, sans s'arrêter à la première qui convient : le temps de la réponse ne dit rien du jeton.
+     */
+    public synchronized Optional<UUID> guestHolding(String presentedToken, Instant now) {
+        String presented = GuestToken.digestOf(presentedToken);
+        @Nullable UUID holder = null;
+        for (Map.Entry<UUID, GuestPass> guest : guests.entrySet()) {
+            boolean same = GuestToken.sameDigest(guest.getValue().tokenDigest(), presented);
+            if (same && now.isBefore(guest.getValue().expiresAt())) {
+                holder = guest.getKey();
+            }
+        }
+        return Optional.ofNullable(holder);
+    }
+
+    /**
+     * Vrai si l'hôte a quitté la salle d'attente en n'y laissant que des invités (ADR 0082) : un invité ne devient
+     * jamais l'hôte, la partie est à fermer.
+     */
+    public synchronized boolean isLeftToGuests() {
+        return leftToGuests;
     }
 
     /** Le pseudo de l'hôte, s'il a une place ou s'il a joué : « Partie de Lina ». */
@@ -205,6 +260,42 @@ public final class LiveGame {
             participants.put(userId, seat);
         }
         return Optional.of(snapshot());
+    }
+
+    /**
+     * Donne une place à un invité, sans compte, qui a présenté le bon code (ADR 0082). Son pseudo est rendu unique dans
+     * la partie : deux « Sam » deviennent « Sam » et « Sam 2 », et personne ne prend le nom de l'hôte.
+     *
+     * @param token le jeton qui prouvera que la place est la sienne ; la partie n'en garde que l'empreinte
+     * @return l'état de la partie, ou vide si elle n'accueille pas d'invité : partie de groupe, partie démarrée, ou
+     *     réservée aux comptes par son hôte
+     * @throws LiveGameFullException si la partie compte déjà {@link #MAX_PLAYERS} places
+     */
+    public synchronized Optional<Snapshot> admitGuest(
+            UUID guestId, String displayName, PlayerColor color, GuestToken token, Instant now) {
+        if (!acceptsGuests()) {
+            return Optional.empty();
+        }
+        if (seats.size() >= MAX_PLAYERS) {
+            throw new LiveGameFullException(MAX_PLAYERS);
+        }
+        seats.put(guestId, new Seat(uniqueName(displayName), color));
+        guests.put(guestId, new GuestPass(token.digest(), now.plus(GuestToken.LIFETIME)));
+        return Optional.of(snapshot());
+    }
+
+    /** Le pseudo, ou le pseudo suivi du premier numéro libre si une place le porte déjà, à la casse près. */
+    private String uniqueName(String displayName) {
+        List<String> taken = seats.values().stream()
+                .map(seat -> seat.displayName().toLowerCase(Locale.ROOT))
+                .toList();
+        String candidate = displayName;
+        for (int number = 2; taken.contains(candidate.toLowerCase(Locale.ROOT)); number++) {
+            String suffix = " " + number;
+            int kept = Math.min(displayName.length(), GuestName.MAX_LENGTH - suffix.length());
+            candidate = displayName.substring(0, kept).stripTrailing() + suffix;
+        }
+        return candidate;
     }
 
     /**
@@ -266,14 +357,23 @@ public final class LiveGame {
         return current != null && !current.hostPlays() && userId.equals(hostId);
     }
 
+    /** Le rôle passe au premier arrivé qui a un compte ; un invité n'en hérite jamais (ADR 0082). */
     private void handOverHostIfNeeded(UUID leaving) {
-        if (status == LiveGameStatus.LOBBY && leaving.equals(hostId) && !players.isEmpty()) {
-            hostId = players.keySet().iterator().next();
-            CodeGameSettings current = settings;
-            if (current != null) {
-                // Le nouvel hôte est un joueur : il le reste.
-                settings = current.withHostPlaying();
-            }
+        if (status != LiveGameStatus.LOBBY || !leaving.equals(hostId) || players.isEmpty()) {
+            return;
+        }
+        Optional<UUID> heir = players.keySet().stream()
+                .filter(playerId -> !guests.containsKey(playerId))
+                .findFirst();
+        if (heir.isEmpty()) {
+            leftToGuests = true;
+            return;
+        }
+        hostId = heir.get();
+        CodeGameSettings current = settings;
+        if (current != null) {
+            // Le nouvel hôte est un joueur : il le reste.
+            settings = current.withHostPlaying();
         }
     }
 
@@ -440,16 +540,12 @@ public final class LiveGame {
         if (status != LiveGameStatus.FINISHED || started == null || finished == null) {
             throw new IllegalStateException("La partie " + id + " n'est pas finie");
         }
+        // Un invité garde sa ligne, pour que le classement reste entier, mais pas son pseudo (ADR 0082).
+        List<Standing> kept = standings().stream()
+                .map(standing -> standing.guest() ? standing.named(GUEST_RESULT_NAME) : standing)
+                .toList();
         return new LiveGameResult(
-                id,
-                groupId,
-                subjectSlugs.getFirst(),
-                hostId,
-                started,
-                finished,
-                questions.size(),
-                standings(),
-                subjectSlugs);
+                id, groupId, subjectSlugs.getFirst(), hostId, started, finished, questions.size(), kept, subjectSlugs);
     }
 
     /** L'échéance de l'étape en cours ; aucune en salle d'attente ni une fois la partie finie. */
@@ -506,7 +602,8 @@ public final class LiveGame {
                         player.seat().displayName(),
                         player.userId().equals(hostId),
                         current.containsKey(player.userId()),
-                        player.seat().color()))
+                        player.seat().color(),
+                        guests.containsKey(player.userId())))
                 .toList();
         return new Snapshot(
                 id,
@@ -546,7 +643,8 @@ public final class LiveGame {
                         ranksBefore.get(score.userId()),
                         score.lastSpeedPoints(),
                         score.lastAnswerMs(),
-                        score.averageAnswerMs()))
+                        score.averageAnswerMs(),
+                        guests.containsKey(score.userId())))
                 .toList();
     }
 
@@ -649,6 +747,14 @@ public final class LiveGame {
     /** Ce qu'un joueur montre de lui dans la partie : son pseudo et la couleur de sa pastille. */
     public record Seat(String displayName, PlayerColor color) {}
 
+    /**
+     * Ce qui prouve qu'une place est celle d'un invité (ADR 0082).
+     *
+     * @param tokenDigest l'empreinte de son jeton ; le jeton lui-même n'est gardé nulle part
+     * @param expiresAt l'instant où le jeton cesse de valoir, même si la partie est encore là
+     */
+    private record GuestPass(String tokenDigest, Instant expiresAt) {}
+
     /** @param connections les connexions ouvertes du joueur (onglets, appareils) */
     private record Player(UUID userId, Seat seat, Instant joinedAt, int connections) {
 
@@ -711,6 +817,7 @@ public final class LiveGame {
      * @param lastSpeedPoints la part de la rapidité dans {@code lastPoints}
      * @param lastAnswerMs le temps mis à répondre à la dernière question corrigée ; {@code null} sans réponse
      * @param averageAnswerMs son temps moyen par réponse donnée ; {@code null} s'il n'a répondu à rien
+     * @param guest vrai pour un invité, sans compte (ADR 0082) : {@code userId} ne désigne alors que sa place
      */
     public record Standing(
             int rank,
@@ -723,10 +830,66 @@ public final class LiveGame {
             @Nullable Integer previousRank,
             int lastSpeedPoints,
             @Nullable Long lastAnswerMs,
-            @Nullable Long averageAnswerMs) {}
+            @Nullable Long averageAnswerMs,
+            boolean guest) {
 
-    /** @param answered vrai s'il a répondu à la question en cours */
-    public record PlayerView(UUID userId, String displayName, boolean host, boolean answered, PlayerColor color) {
+        /** La ligne d'un joueur qui a un compte. */
+        public Standing(
+                int rank,
+                UUID userId,
+                String displayName,
+                int score,
+                int correctCount,
+                int lastPoints,
+                PlayerColor color,
+                @Nullable Integer previousRank,
+                int lastSpeedPoints,
+                @Nullable Long lastAnswerMs,
+                @Nullable Long averageAnswerMs) {
+            this(
+                    rank,
+                    userId,
+                    displayName,
+                    score,
+                    correctCount,
+                    lastPoints,
+                    color,
+                    previousRank,
+                    lastSpeedPoints,
+                    lastAnswerMs,
+                    averageAnswerMs,
+                    false);
+        }
+
+        /** La même ligne, sous un autre nom. */
+        public Standing named(String name) {
+            return new Standing(
+                    rank,
+                    userId,
+                    name,
+                    score,
+                    correctCount,
+                    lastPoints,
+                    color,
+                    previousRank,
+                    lastSpeedPoints,
+                    lastAnswerMs,
+                    averageAnswerMs,
+                    guest);
+        }
+    }
+
+    /**
+     * @param answered vrai s'il a répondu à la question en cours
+     * @param guest vrai pour un invité, sans compte (ADR 0082)
+     */
+    public record PlayerView(
+            UUID userId, String displayName, boolean host, boolean answered, PlayerColor color, boolean guest) {
+
+        /** Un joueur qui a un compte. */
+        public PlayerView(UUID userId, String displayName, boolean host, boolean answered, PlayerColor color) {
+            this(userId, displayName, host, answered, color, false);
+        }
 
         /** Un joueur d'une partie de groupe : il n'a pas choisi de couleur. */
         public PlayerView(UUID userId, String displayName, boolean host, boolean answered) {

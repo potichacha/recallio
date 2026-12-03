@@ -2,14 +2,17 @@ package com.recallio.live.api;
 
 import com.recallio.live.api.LiveDtos.CodeGameLookupDto;
 import com.recallio.live.api.LiveDtos.JoinCodeGameRequest;
+import com.recallio.live.api.LiveDtos.JoinedCodeGameDto;
 import com.recallio.live.api.LiveDtos.LiveGameDto;
 import com.recallio.live.api.LiveDtos.LookUpCodeGameRequest;
 import com.recallio.live.api.LiveDtos.OpenCodeGameRequest;
 import com.recallio.live.application.CodeGameService;
+import com.recallio.live.application.GuestPlayService;
 import com.recallio.live.domain.PlayerColor;
 import com.recallio.platform.api.ProblemDetail;
 import com.recallio.user.CurrentUser;
 import io.quarkus.security.Authenticated;
+import jakarta.annotation.security.PermitAll;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.ws.rs.Consumes;
@@ -32,6 +35,9 @@ import org.jspecify.annotations.Nullable;
  * Les parties à code (ADR 0080) : en ouvrir une, la trouver et la rejoindre par son code à six chiffres. Le code voyage
  * dans le corps de la requête, jamais dans l'adresse. Une fois rejointe, la partie se suit et se joue par son identifiant
  * ({@link LiveGamesResource}, {@link LiveGameSocket}), comme celle d'un groupe.
+ *
+ * <p>Tout demande un compte, sauf chercher un code et rejoindre sa partie ({@link PermitAll}) : sans JWT, on y entre en
+ * invité, avec un pseudo, et l'on reçoit le jeton de sa place (ADR 0082). Ouvrir une partie reste réservé aux comptes.
  */
 @Path("/api/v1/code-games")
 @Authenticated
@@ -42,11 +48,20 @@ import org.jspecify.annotations.Nullable;
 public class CodeGamesResource {
 
     private final CodeGameService codeGames;
+    private final GuestPlayService guestPlay;
+    private final LiveCallers callers;
     private final CurrentUser currentUser;
     private final Clock clock;
 
-    public CodeGamesResource(CodeGameService codeGames, CurrentUser currentUser, Clock clock) {
+    public CodeGamesResource(
+            CodeGameService codeGames,
+            GuestPlayService guestPlay,
+            LiveCallers callers,
+            CurrentUser currentUser,
+            Clock clock) {
         this.codeGames = codeGames;
+        this.guestPlay = guestPlay;
+        this.callers = callers;
         this.currentUser = currentUser;
         this.clock = clock;
     }
@@ -95,9 +110,11 @@ public class CodeGamesResource {
 
     @POST
     @Path("/lookups")
+    @PermitAll
     @Operation(
             operationId = "lookUpCodeGame",
-            summary = "Ce que le code désigne, sans rejoindre la partie : son hôte, ses sujets, ses joueurs présents")
+            summary = "Ce que le code désigne, sans rejoindre la partie : son hôte, ses sujets, ses joueurs présents."
+                    + " Avec ou sans compte")
     @APIResponse(responseCode = "200", description = "La partie que ce code ouvre")
     @APIResponse(
             responseCode = "400",
@@ -108,28 +125,38 @@ public class CodeGamesResource {
                             schema = @Schema(implementation = ProblemDetail.class)))
     @APIResponse(
             responseCode = "404",
-            description = "Code inconnu, mal formé, expiré, ou d'une partie déjà commencée : la même réponse",
+            description = "Code inconnu, mal formé, expiré, ou d'une partie déjà commencée ; sans compte, aussi celui"
+                    + " d'une partie réservée aux comptes : la même réponse",
             content =
                     @Content(
                             mediaType = ProblemDetail.MEDIA_TYPE,
                             schema = @Schema(implementation = ProblemDetail.class)))
     @APIResponse(
             responseCode = "429",
-            description = "Trop de codes ratés : réessayer dans quelques minutes",
+            description = "Trop de codes ratés, par ce compte ou, sans compte, par l'ensemble des visiteurs : réessayer"
+                    + " dans quelques minutes",
             content =
                     @Content(
                             mediaType = ProblemDetail.MEDIA_TYPE,
                             schema = @Schema(implementation = ProblemDetail.class)))
     public CodeGameLookupDto lookUpCodeGame(@Valid @NotNull LookUpCodeGameRequest request) {
-        return CodeGameLookupDto.from(codeGames.lookup(currentUser.get(), request.code()));
+        return CodeGameLookupDto.from(callers.account()
+                .map(user -> codeGames.lookup(user, request.code()))
+                .orElseGet(() -> guestPlay.lookup(request.code())));
     }
 
     @POST
     @Path("/joins")
+    @PermitAll
     @Operation(
             operationId = "joinCodeGame",
-            summary = "Rejoint la partie de ce code, avec un pseudo et une couleur ; la refaire les met à jour")
-    @APIResponse(responseCode = "200", description = "La partie, où l'utilisateur a désormais sa place")
+            summary =
+                    "Rejoint la partie de ce code, avec un pseudo et une couleur. Avec un compte, la refaire les met à"
+                            + " jour. Sans compte, on entre en invité : le pseudo est obligatoire, et la réponse porte le jeton"
+                            + " de la place, à renvoyer dans l'en-tête X-Guest-Token")
+    @APIResponse(
+            responseCode = "200",
+            description = "La partie, où l'appelant a désormais sa place, et son identifiant de joueur")
     @APIResponse(
             responseCode = "400",
             description = "Requête invalide",
@@ -139,7 +166,8 @@ public class CodeGamesResource {
                             schema = @Schema(implementation = ProblemDetail.class)))
     @APIResponse(
             responseCode = "404",
-            description = "Code inconnu, mal formé, expiré, ou d'une partie déjà commencée : la même réponse",
+            description = "Code inconnu, mal formé, expiré, ou d'une partie déjà commencée ; sans compte, aussi celui"
+                    + " d'une partie réservée aux comptes : la même réponse",
             content =
                     @Content(
                             mediaType = ProblemDetail.MEDIA_TYPE,
@@ -152,16 +180,29 @@ public class CodeGamesResource {
                             mediaType = ProblemDetail.MEDIA_TYPE,
                             schema = @Schema(implementation = ProblemDetail.class)))
     @APIResponse(
-            responseCode = "429",
-            description = "Trop de codes ratés : réessayer dans quelques minutes",
+            responseCode = "422",
+            description = "Sans compte : pseudo absent, ou fait d'autre chose que de lettres et de chiffres",
             content =
                     @Content(
                             mediaType = ProblemDetail.MEDIA_TYPE,
                             schema = @Schema(implementation = ProblemDetail.class)))
-    public LiveGameDto joinCodeGame(@Valid @NotNull JoinCodeGameRequest request) {
-        return LiveGameDto.from(
-                codeGames.join(currentUser.get(), request.code(), request.displayName(), colorOr(request.color())),
-                clock.instant());
+    @APIResponse(
+            responseCode = "429",
+            description = "Trop de codes ratés, par ce compte ou, sans compte, par l'ensemble des visiteurs : réessayer"
+                    + " dans quelques minutes",
+            content =
+                    @Content(
+                            mediaType = ProblemDetail.MEDIA_TYPE,
+                            schema = @Schema(implementation = ProblemDetail.class)))
+    public JoinedCodeGameDto joinCodeGame(@Valid @NotNull JoinCodeGameRequest request) {
+        return callers.account()
+                .map(user -> JoinedCodeGameDto.account(
+                        codeGames.join(user, request.code(), request.displayName(), colorOr(request.color())),
+                        user.id(),
+                        clock.instant()))
+                .orElseGet(() -> JoinedCodeGameDto.guest(
+                        guestPlay.join(request.code(), request.displayName(), colorOr(request.color())),
+                        clock.instant()));
     }
 
     private static PlayerColor colorOr(@Nullable PlayerColor color) {

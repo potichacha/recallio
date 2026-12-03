@@ -9,7 +9,7 @@ import io.quarkus.runtime.Startup;
 import jakarta.enterprise.context.ApplicationScoped;
 
 /**
- * Les métriques du mode live (ADR 0024, 0080) : de quoi voir la charge (parties ouvertes) et l'usage (parties jouées,
+ * Les métriques du mode live (ADR 0024, 0080, 0082) : de quoi voir la charge (parties ouvertes) et l'usage (parties jouées,
  * réponses). Créé au démarrage, pour que la jauge existe avant la première partie.
  */
 @Startup
@@ -22,6 +22,8 @@ public class MicrometerLiveMetrics implements LiveMetrics {
     private final Counter codeGamesOpened;
     private final Counter codeAttemptsFailed;
     private final Counter lobbiesExpired;
+    private final Counter guestsJoined;
+    private final Counter lobbiesLeftToGuests;
 
     public MicrometerLiveMetrics(MeterRegistry registry, LiveGameRepository games) {
         Gauge.builder("recallio.live.games.open", games, LiveGameRepository::openCount)
@@ -44,6 +46,12 @@ public class MicrometerLiveMetrics implements LiveMetrics {
                 .register(registry);
         lobbiesExpired = Counter.builder("recallio.live.code.lobbies.expired")
                 .description("Salles d'attente à code fermées sans avoir démarré, avec du monde dedans")
+                .register(registry);
+        guestsJoined = Counter.builder("recallio.live.code.guests.joined")
+                .description("Places prises sans compte dans des parties à code")
+                .register(registry);
+        lobbiesLeftToGuests = Counter.builder("recallio.live.code.lobbies.left-to-guests")
+                .description("Salles d'attente à code fermées parce que leur hôte n'y laissait que des invités")
                 .register(registry);
     }
 
@@ -75,5 +83,15 @@ public class MicrometerLiveMetrics implements LiveMetrics {
     @Override
     public void lobbyExpired() {
         lobbiesExpired.increment();
+    }
+
+    @Override
+    public void guestJoined() {
+        guestsJoined.increment();
+    }
+
+    @Override
+    public void lobbyLeftToGuests() {
+        lobbiesLeftToGuests.increment();
     }
 }

@@ -10,8 +10,9 @@ public interface LiveGameEvents {
     void changed(Snapshot game);
 
     /**
-     * La partie a fermé sans avoir démarré (une salle d'attente à code restée ouverte trop longtemps, ADR 0080) : ses
-     * connexions sont fermées, pour que personne n'attende un départ qui ne viendra pas.
+     * La partie a fermé sans avoir démarré (une salle d'attente à code restée ouverte trop longtemps, ADR 0080 ; ou que
+     * son hôte a quittée en n'y laissant que des invités, ADR 0082) : ses connexions sont fermées, pour que personne
+     * n'attende un départ qui ne viendra pas.
      */
     default void closed(UUID gameId) {}
 }

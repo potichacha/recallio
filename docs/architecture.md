@@ -42,7 +42,7 @@ l'API partagent la même origine, donc pas de CORS.
 
 nginx porte aussi la sécurité de l'entrée (ADR 0054) : les en-têtes de sécurité, dont une Content-Security-Policy qui
 n'admet que l'application, le fournisseur OIDC et Sentry (ADR 0070), et une limite de débit par adresse IP pour les
-requêtes sans jeton (essai, catalogue) et pour les invitations.
+requêtes sans jeton (essai, catalogue, codes de partie : ADR 0082) et pour les invitations.
 
 Pour le référencement (ADR 0065), nginx met l'origine publique du site (`PUBLIC_ORIGIN`) dans les balises de partage
 d'`index.html` et dans `robots.txt`, là seulement où il sert les fichiers, et relaie `/sitemap.xml` vers le plan du
@@ -251,11 +251,13 @@ Il obtient les noms des membres par `user.UserDirectory` (API publique du module
 `content.SubjectDirectory`. Le module `review` lit le périmètre d'un groupe par `group.GroupReviewScopes`
 (`/api/v1/review-queue?group=...`).
 
-### Module `live` (en place, phase 3 ; parties à code : refonte « trois portes », étape 7)
+### Module `live` (en place, phase 3 ; parties à code et invités : refonte « trois portes », étapes 7 et 8)
 
 Une partie live est de l'une de deux sortes : celle **d'un groupe** (ADR 0021 à 0024), ou une **partie à code**
 (ADR 0080), hors de tout groupe, sur un à cinq sujets, que l'on rejoint par un code à six chiffres. Les deux se jouent
-par les mêmes routes et le même WebSocket ; seule l'entrée diffère.
+par les mêmes routes et le même WebSocket ; seule l'entrée diffère. Une partie à code se rejoint aussi **sans compte**
+(ADR 0082), si son hôte ne l'a pas réservée aux comptes : un invité y a une place, prouvée par un jeton qui ne vaut que
+pour cette partie.
 
 | Élément | Rôle |
 |---|---|
@@ -266,26 +268,34 @@ par les mêmes routes et le même WebSocket ; seule l'entrée diffère.
 | `domain.LiveGameRepository` | Les parties ouvertes, une au plus par groupe, une salle d'attente au plus par code ; `infrastructure.InMemoryLiveGameRepository` les garde en mémoire. |
 | `application.LiveGameService` | Ouvrir la partie d'un groupe ; pour toute partie, rejoindre, quitter, démarrer, répondre, passer à la réponse. Le droit de la voir : l'appartenance au groupe (`group.GroupMembers`), ou une place dans la partie à code. Chaque changement est diffusé (`LiveGameEvents`) et programme le réveil de l'étape (`LiveScheduler`). |
 | `application.CodeGameService` | Ouvrir une partie à code (limites par compte et par instance), la trouver et la rejoindre par son code (essais ratés comptés), changer ses réglages, la rejouer avec les mêmes joueurs. Ne consulte jamais le module `group`. |
+| `application.GuestPlayService`, `application.GuestRef` | Jouer sans compte (ADR 0082), et rien d'autre : chercher un code, rejoindre avec un pseudo (une place, et son jeton), lire sa partie, s'y connecter, y répondre. Les codes ratés sans compte se comptent tous visiteurs confondus (600 en dix minutes, puis un 429). Un invité n'ouvre, ne règle, ne démarre ni ne rejoue une partie, et n'en devient jamais l'hôte. |
+| `domain.GuestToken`, `domain.GuestTokens`, `domain.GuestName` | Le jeton d'un invité : 32 octets tirés par `infrastructure.SecureRandomGuestTokens`, dont la partie ne garde que l'empreinte, comparée en temps constant, et qui expire au bout de 90 minutes. Son pseudo : obligatoire, de lettres et de chiffres, rendu unique dans la partie. |
+| `api.LiveCallers`, `api.LiveSocketAccessPolicy` | Qui appelle une route ouverte aux invités : un compte (JWT), ou un invité de cette partie (en-tête `X-Guest-Token`), sinon 401. La seconde garde le chemin du WebSocket, avant le changement de protocole. |
 | `application.LiveQuestionDraw`, `domain.LiveSeriesDraw` | Tire les questions à choix d'une partie : dans le sujet et les thèmes du groupe, ou dans les sujets d'une partie à code, à parts égales, une carte par notion tant que c'est possible. |
 | `domain.LiveScoring` | Le barème : 500 points pour une réponse juste, jusqu'à 500 de plus selon le temps restant (ADR 0023). |
-| `infrastructure.JpaLiveResultRepository` | Tables `live_game` et `live_game_player` : le classement final de chaque partie, écrit hors de la boucle d'événements. Une partie à code n'a pas de `group_id` ; `subject_slugs` porte tous ses sujets. |
+| `infrastructure.JpaLiveResultRepository` | Tables `live_game` et `live_game_player` : le classement final de chaque partie, écrit hors de la boucle d'événements. Une partie à code n'a pas de `group_id` ; `subject_slugs` porte tous ses sujets. La ligne d'un invité est marquée (`guest`) et ne garde ni son pseudo (« Invité ») ni rien qui le désigne. |
 | `infrastructure.VertxLiveScheduler` | Minuteurs Vert.x : réveillent une partie à l'échéance de son étape, sans bloquer de thread. |
 | `api.GroupLiveGamesResource` | `/api/v1/groups/{id}/live-games` : la partie ouverte d'un groupe, en ouvrir une, ses derniers résultats. |
-| `api.CodeGamesResource` | `POST /api/v1/code-games`, `POST …/lookups`, `POST …/joins` : le code voyage dans le corps de la requête. |
-| `api.LiveGamesResource` | `/api/v1/live-games/{id}` ; les commandes passent en REST : `/start`, `/answers`, `/reveal` ; pour une partie à code, `PUT /settings` et `POST /rematch`. |
+| `api.CodeGamesResource` | `POST /api/v1/code-games`, `POST …/lookups`, `POST …/joins` : le code voyage dans le corps de la requête. Les deux dernières répondent aussi sans compte ; `/joins` rend alors le jeton de l'invité. |
+| `api.LiveGamesResource` | `/api/v1/live-games/{id}` ; les commandes passent en REST : `/start`, `/answers`, `/reveal` ; pour une partie à code, `PUT /settings` et `POST /rematch`. Lire la partie et y répondre se font aussi avec un jeton d'invité ; le reste demande un compte. |
 | `api.LiveGameBroadcaster` | Implémente `LiveGameEvents` : l'état de la partie, temps restant compris, à toutes ses connexions ; ferme celles d'une salle d'attente à code qui expire (4410) ; jauge des connexions ouvertes. |
 | `infrastructure.MicrometerLiveMetrics` | Les métriques du mode live (parties ouvertes, démarrées, finies, réponses ; parties à code ouvertes, codes ratés, salles expirées), sur `/q/metrics` (ADR 0024, 0080). |
-| `api.LiveGameSocket` | WebSocket `/api/v1/live/{id}`, authentifié par le JWT porté dans le sous-protocole ; diffuse l'état de la partie. |
+| `api.LiveGameSocket` | WebSocket `/api/v1/live/{id}`, authentifié par le JWT porté dans le sous-protocole, ou par le jeton d'un invité porté de la même façon (`quarkus-http-upgrade#X-Guest-Token#…`) ; diffuse l'état de la partie. |
 
 Le WebSocket n'a qu'un message, du serveur vers le client : `{"type": "game", "game": {…}}`, l'état complet de la
 partie (schéma `LiveGame` de la spec OpenAPI), envoyé à chaque changement à toutes ses connexions. Le client n'envoie
 rien. Codes de fermeture : 4404 (partie inconnue, ou que l'utilisateur ne peut pas voir), 4409 (partie complète), 4422
-(autre refus), 4410 (salle d'attente à code fermée sans que la partie ait démarré).
+(autre refus), 4410 (salle d'attente à code fermée sans que la partie ait démarré : expirée, ou quittée par son hôte
+qui n'y laissait que des invités). Un invité reçoit le même message que les comptes, et aucun autre ; sans JWT ni jeton
+d'invité valable pour cette partie, l'ouverture est refusée par un 401, avant le changement de protocole.
 
 ```mermaid
 flowchart LR
     pwa["PWA"] -- "POST /code-games, /lookups, /joins" --> codes["CodeGameService"]
-    pwa -- "WebSocket + JWT (sous-protocole)" --> nginx["nginx (Upgrade)"]
+    pwa -- "sans compte : /lookups, /joins, puis X-Guest-Token" --> guests["GuestPlayService"]
+    guests --> service
+    guests --> games
+    pwa -- "WebSocket + JWT ou jeton d'invité (sous-protocole)" --> nginx["nginx (Upgrade)"]
     nginx --> socket["LiveGameSocket"]
     socket --> service["LiveGameService"]
     codes --> service

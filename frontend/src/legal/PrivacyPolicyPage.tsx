@@ -4,7 +4,7 @@ import { ContactEmail, LegalList, LegalPage, LegalSection, LegalTable } from './
 import { TEXT_LINK } from './textLink'
 
 /** À changer à chaque modification du texte : c'est la version que le lecteur a lue. */
-const UPDATED_ON = '2 décembre 2026'
+const UPDATED_ON = '3 décembre 2026'
 
 const WHILE_ACCOUNT = 'Tant que ton compte existe'
 const DATA_HEAD = ['Quoi', 'Pourquoi', 'Combien de temps']
@@ -65,6 +65,11 @@ export function PrivacyPolicyPage() {
               'L’essai sans compte',
               'Tes réponses sont corrigées par le serveur et ne sont pas enregistrées. Seule une ligne « un essai commencé » est gardée, sans identifiant.',
               'Sans limite : la ligne ne désigne personne',
+            ],
+            [
+              'Une partie à code jouée en invité',
+              'Le pseudo que tu tapes et la couleur de ta pastille, que les autres joueurs voient, tes réponses et tes temps de réponse : en mémoire seulement, le temps de la partie, puis effacés. Une fois la partie finie, sa ligne du classement reste (une place, des points, des bonnes réponses) sous le nom « Invité », sans ton pseudo. Le jeton qui te reconnaît pendant la partie n’est gardé que par ton navigateur, sans cookie ; le serveur n’en garde qu’une empreinte, en mémoire.',
+              'Le temps de la partie, une heure et demie au plus ; la ligne « Invité » reste ensuite, elle ne désigne personne',
             ],
             [
               'Le journal du serveur web',

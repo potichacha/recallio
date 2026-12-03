@@ -241,6 +241,9 @@ class AdminBetaResourceTest {
                     .isEqualTo(expected);
             assertThat(after.getBoolean(feature(feature) + "dated")).isEqualTo(feature.isDated());
         }
+        assertThat((Object) after.get(feature(UsageFeature.GUEST_PLAY) + "percent"))
+                .as("les invités ne sont pas des comptes : un nombre, sans part des comptes actifs")
+                .isNull();
         assertThat(after.getInt(feature(UsageFeature.REVIEW) + "percent"))
                 .isEqualTo(accounts(after, UsageFeature.REVIEW) * 100 / after.getInt("features.activeAccounts"));
 
@@ -619,6 +622,14 @@ class AdminBetaResourceTest {
                 .setParameter("id", gameId)
                 .setParameter("userId", userId)
                 .setParameter("name", DISPLAY_NAME)
+                .executeUpdate();
+        // Un invité y a joué aussi (ADR 0082) : sa ligne compte une place sans compte, pas un compte de plus.
+        sql("""
+                insert into live_game_player (game_id, user_id, display_name, rank, score, correct_count, guest)
+                values (:id, :guestId, 'Invité', 2, 50, 2, true)
+                """)
+                .setParameter("id", gameId)
+                .setParameter("guestId", UUID.randomUUID())
                 .executeUpdate();
     }
 

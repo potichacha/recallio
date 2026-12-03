@@ -1,7 +1,9 @@
 package com.recallio.live.api;
 
+import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import com.recallio.content.CardChoice;
 import com.recallio.live.application.CodeGameService.Lookup;
+import com.recallio.live.application.GuestPlayService.GuestSeat;
 import com.recallio.live.domain.CodeGameSettings;
 import com.recallio.live.domain.GameCode;
 import com.recallio.live.domain.LiveGame.PlayerView;
@@ -26,7 +28,7 @@ import java.util.UUID;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.jspecify.annotations.Nullable;
 
-/** Contrat JSON du mode live, en REST comme sur le WebSocket (ADR 0021, 0022 et 0080). */
+/** Contrat JSON du mode live, en REST comme sur le WebSocket (ADR 0021, 0022, 0080 et 0082). */
 final class LiveDtos {
 
     /** Un pseudo tient sur une ligne du classement. */
@@ -73,14 +75,22 @@ final class LiveDtos {
                             + " par défaut",
                     nullable = true)
             @Nullable
-            Boolean hostPlays) {
+            Boolean hostPlays,
+
+            @Schema(
+                    description = "Vrai si la partie se rejoint aussi sans compte, avec un pseudo ; faux si elle est"
+                            + " réservée aux comptes. Vrai par défaut",
+                    nullable = true)
+            @Nullable
+            Boolean guestsAllowed) {
 
         CodeGameSettings toSettings() {
             return new CodeGameSettings(
                     subjects,
                     questionCount == null ? CodeGameSettings.DEFAULT_QUESTIONS : questionCount,
                     questionSeconds == null ? CodeGameSettings.DEFAULT_QUESTION_SECONDS : questionSeconds,
-                    hostPlays == null ? CodeGameSettings.DEFAULT_HOST_PLAYS : hostPlays);
+                    hostPlays == null ? CodeGameSettings.DEFAULT_HOST_PLAYS : hostPlays,
+                    guestsAllowed == null ? CodeGameSettings.DEFAULT_GUESTS_ALLOWED : guestsAllowed);
         }
     }
 
@@ -110,13 +120,49 @@ final class LiveDtos {
             @Size(max = MAX_CODE_INPUT)
             String code,
 
-            @Schema(description = "Le pseudo du joueur dans la partie ; absent : le nom de son profil", nullable = true)
+            @Schema(
+                    description = "Le pseudo du joueur dans la partie. Avec un compte, absent : le nom de son profil."
+                            + " Sans compte, obligatoire : des lettres et des chiffres, rendu unique dans la partie",
+                    nullable = true)
             @Nullable
             @Size(max = MAX_DISPLAY_NAME)
             String displayName,
 
             @Schema(description = "La couleur de sa pastille ; VIOLET par défaut", nullable = true) @Nullable
             PlayerColor color) {}
+
+    /**
+     * La partie que l'on vient de rejoindre par son code, et qui l'on y est. Les champs de la partie sont à plat, comme
+     * dans {@link LiveGameDto} ; le jeton d'un invité ne figure qu'ici, dans la réponse à celui qui rejoint, jamais dans
+     * l'état diffusé à tous.
+     */
+    @Schema(name = "JoinedCodeGame")
+    record JoinedCodeGameDto(
+            @JsonUnwrapped LiveGameDto game,
+
+            @Schema(
+                    description =
+                            "L'identifiant du joueur dans la partie : sa ligne parmi les joueurs et au classement")
+            UUID playerId,
+
+            @Schema(
+                    description = "Le jeton d'un invité, rendu une seule fois à qui rejoint sans compte : à renvoyer"
+                            + " dans l'en-tête X-Guest-Token. Il ne vaut que pour cette partie. Absent avec un compte",
+                    nullable = true)
+            @Nullable
+            String guestToken) {
+
+        static JoinedCodeGameDto account(Snapshot game, UUID userId, Instant now) {
+            return new JoinedCodeGameDto(LiveGameDto.from(game, now), userId, null);
+        }
+
+        static JoinedCodeGameDto guest(GuestSeat seat, Instant now) {
+            return new JoinedCodeGameDto(
+                    LiveGameDto.from(seat.game(), now),
+                    seat.guest().id(),
+                    seat.token().value());
+        }
+    }
 
     /** Ce que le code désigne, avant de rejoindre : « Partie de Lina · Java et Kubernetes · 3 joueurs ». */
     @Schema(name = "CodeGameLookup")
@@ -221,9 +267,16 @@ final class LiveDtos {
             int questionSeconds,
 
             @Schema(description = "Vrai si l'hôte joue ; faux s'il présente la partie sans répondre")
-            boolean hostPlays) {
+            boolean hostPlays,
+
+            @Schema(description = "Vrai si la partie se rejoint aussi sans compte")
+            boolean guestsAllowed) {
         static CodeGameSettingsDto from(CodeGameSettings settings) {
-            return new CodeGameSettingsDto(settings.questionCount(), settings.questionSeconds(), settings.hostPlays());
+            return new CodeGameSettingsDto(
+                    settings.questionCount(),
+                    settings.questionSeconds(),
+                    settings.hostPlays(),
+                    settings.guestsAllowed());
         }
     }
 
@@ -260,7 +313,10 @@ final class LiveDtos {
                             + " résultat conservé",
                     nullable = true)
             @Nullable
-            Long averageAnswerMs) {
+            Long averageAnswerMs,
+
+            @Schema(description = "Vrai pour un invité, qui joue sans compte : userId ne désigne alors que sa place")
+            boolean guest) {
         static LiveStandingDto from(Standing standing) {
             return new LiveStandingDto(
                     standing.rank(),
@@ -273,7 +329,8 @@ final class LiveDtos {
                     standing.lastSpeedPoints(),
                     standing.lastAnswerMs(),
                     standing.previousRank(),
-                    standing.averageAnswerMs());
+                    standing.averageAnswerMs(),
+                    standing.guest());
         }
     }
 
@@ -309,10 +366,18 @@ final class LiveDtos {
             boolean host,
 
             @Schema(description = "A répondu à la question en cours")
-            boolean answered) {
+            boolean answered,
+
+            @Schema(description = "Vrai pour un invité, qui joue sans compte : userId ne désigne alors que sa place")
+            boolean guest) {
         static LivePlayerDto from(PlayerView player) {
             return new LivePlayerDto(
-                    player.userId(), player.displayName(), player.color(), player.host(), player.answered());
+                    player.userId(),
+                    player.displayName(),
+                    player.color(),
+                    player.host(),
+                    player.answered(),
+                    player.guest());
         }
     }
 

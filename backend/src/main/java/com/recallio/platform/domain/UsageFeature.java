@@ -25,6 +25,11 @@ public enum UsageFeature {
     LIVE_GAME(true),
     /** Une partie à code jouée jusqu'au bout (ADR 0080). */
     CODE_GAME(true),
+    /**
+     * Une place prise sans compte dans une partie à code jouée jusqu'au bout (ADR 0082). Ce sont des invités, pas des
+     * comptes : ils se comptent par place, et n'entrent pas dans les comptes actifs.
+     */
+    GUEST_PLAY(true, false),
     /** Une carte d'un défi de groupe reçue. */
     GROUP_CHALLENGE(true),
     /** Une quête du jour ou de la semaine terminée. */
@@ -51,13 +56,27 @@ public enum UsageFeature {
     FRIENDS(false);
 
     private final boolean dated;
+    private final boolean byAccount;
 
     UsageFeature(boolean dated) {
+        this(dated, true);
+    }
+
+    UsageFeature(boolean dated, boolean byAccount) {
         this.dated = dated;
+        this.byAccount = byAccount;
     }
 
     /** Vrai si l'usage se borne à une période ; faux s'il ne se compte qu'à ce jour. */
     public boolean isDated() {
         return dated;
+    }
+
+    /**
+     * Vrai si l'on compte des comptes ; faux si l'on compte des visiteurs sans compte, dont les identifiants ne
+     * désignent personne.
+     */
+    public boolean isByAccount() {
+        return byAccount;
     }
 }

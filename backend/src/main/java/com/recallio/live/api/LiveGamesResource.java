@@ -4,14 +4,17 @@ import com.recallio.live.api.LiveDtos.AnswerLiveQuestionRequest;
 import com.recallio.live.api.LiveDtos.CodeGameSettingsRequest;
 import com.recallio.live.api.LiveDtos.LiveGameDto;
 import com.recallio.live.application.CodeGameService;
+import com.recallio.live.application.GuestPlayService;
 import com.recallio.live.application.LiveGameService;
 import com.recallio.platform.api.ProblemDetail;
 import com.recallio.user.CurrentUser;
 import io.quarkus.security.Authenticated;
+import jakarta.annotation.security.PermitAll;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.HeaderParam;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
@@ -26,15 +29,21 @@ import java.util.UUID;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.security.SecurityRequirement;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Une partie live, celle d'un groupe ou une partie à code : la lire, la démarrer (l'hôte), répondre aux questions. On la
  * suit en direct sur le WebSocket {@code /api/v1/live/{gameId}} ({@link LiveGameSocket}), qui diffuse chaque changement.
  * Pour une partie à code (ADR 0080), l'hôte en change aussi les réglages et la rejoue ; pour toute partie, il peut
  * passer à la réponse sans attendre la fin du chrono.
+ *
+ * <p>Tout demande un compte, sauf lire la partie et y répondre ({@link PermitAll}) : un invité le fait avec le jeton de
+ * sa place, dans l'en-tête {@code X-Guest-Token} (ADR 0082). Sans JWT ni jeton valable pour cette partie, ces deux routes
+ * répondent 401, comme les autres.
  */
 @Path("/api/v1/live-games/{gameId}")
 @Authenticated
@@ -43,21 +52,38 @@ import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 @SecurityRequirement(name = "SecurityScheme")
 public class LiveGamesResource {
 
+    private static final String GUEST_TOKEN_DESCRIPTION =
+            "Le jeton d'un invité, reçu en rejoignant la partie sans compte ; ignoré avec un compte";
+
     private final LiveGameService games;
     private final CodeGameService codeGames;
+    private final GuestPlayService guestPlay;
+    private final LiveCallers callers;
     private final CurrentUser currentUser;
     private final Clock clock;
 
-    public LiveGamesResource(LiveGameService games, CodeGameService codeGames, CurrentUser currentUser, Clock clock) {
+    public LiveGamesResource(
+            LiveGameService games,
+            CodeGameService codeGames,
+            GuestPlayService guestPlay,
+            LiveCallers callers,
+            CurrentUser currentUser,
+            Clock clock) {
         this.games = games;
         this.codeGames = codeGames;
+        this.guestPlay = guestPlay;
+        this.callers = callers;
         this.currentUser = currentUser;
         this.clock = clock;
     }
 
     @GET
-    @Operation(operationId = "getLiveGame", summary = "L'état de la partie à cet instant")
+    @PermitAll
+    @Operation(
+            operationId = "getLiveGame",
+            summary = "L'état de la partie à cet instant. Avec un compte, ou avec le jeton d'un invité de cette partie")
     @APIResponse(responseCode = "200", description = "La partie")
+    @APIResponse(responseCode = "401", description = "Ni compte, ni jeton d'invité valable pour cette partie")
     @APIResponse(
             responseCode = "404",
             description = "Partie inconnue ou fermée, ou que l'utilisateur ne peut pas voir",
@@ -65,8 +91,15 @@ public class LiveGamesResource {
                     @Content(
                             mediaType = ProblemDetail.MEDIA_TYPE,
                             schema = @Schema(implementation = ProblemDetail.class)))
-    public LiveGameDto getLiveGame(@PathParam("gameId") UUID gameId) {
-        return LiveGameDto.from(games.game(currentUser.get(), gameId), clock.instant());
+    public LiveGameDto getLiveGame(
+            @PathParam("gameId") UUID gameId,
+            @Parameter(description = GUEST_TOKEN_DESCRIPTION) @HeaderParam(LiveCallers.GUEST_TOKEN_HEADER) @Nullable
+                    String guestToken) {
+        return LiveGameDto.from(
+                callers.account()
+                        .map(user -> games.game(user, gameId))
+                        .orElseGet(() -> guestPlay.game(callers.guest(gameId, guestToken))),
+                clock.instant());
     }
 
     @POST
@@ -109,13 +142,15 @@ public class LiveGamesResource {
 
     @POST
     @Path("/answers")
+    @PermitAll
     @Consumes(MediaType.APPLICATION_JSON)
     @Operation(
             operationId = "answerLiveQuestion",
             summary =
                     "Répond à la question en cours ; seule la première réponse compte, la correction vient à la fin du"
-                            + " chrono")
+                            + " chrono. Avec un compte, ou avec le jeton d'un invité de cette partie")
     @APIResponse(responseCode = "200", description = "Réponse enregistrée")
+    @APIResponse(responseCode = "401", description = "Ni compte, ni jeton d'invité valable pour cette partie")
     @APIResponse(
             responseCode = "400",
             description = "Requête invalide",
@@ -138,9 +173,16 @@ public class LiveGamesResource {
                             mediaType = ProblemDetail.MEDIA_TYPE,
                             schema = @Schema(implementation = ProblemDetail.class)))
     public LiveGameDto answerLiveQuestion(
-            @PathParam("gameId") UUID gameId, @Valid @NotNull AnswerLiveQuestionRequest request) {
+            @PathParam("gameId") UUID gameId,
+            @Parameter(description = GUEST_TOKEN_DESCRIPTION) @HeaderParam(LiveCallers.GUEST_TOKEN_HEADER) @Nullable
+                    String guestToken,
+            @Valid @NotNull AnswerLiveQuestionRequest request) {
+        Set<Integer> selected = Set.copyOf(request.selectedChoices());
         return LiveGameDto.from(
-                games.answer(currentUser.get(), gameId, request.question(), Set.copyOf(request.selectedChoices())),
+                callers.account()
+                        .map(user -> games.answer(user, gameId, request.question(), selected))
+                        .orElseGet(() ->
+                                guestPlay.answer(callers.guest(gameId, guestToken), request.question(), selected)),
                 clock.instant());
     }
 

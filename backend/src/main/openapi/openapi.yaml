@@ -969,10 +969,14 @@ components:
         hostPlays:
           type: boolean
           description: Vrai si l'hôte joue ; faux s'il présente la partie sans répondre
+        guestsAllowed:
+          type: boolean
+          description: Vrai si la partie se rejoint aussi sans compte
       required:
       - questionCount
       - questionSeconds
       - hostPlays
+      - guestsAllowed
     CodeGameSettingsRequest:
       type: object
       required:
@@ -1010,6 +1014,12 @@ components:
           - "null"
           description: "Vrai si l'hôte joue ; faux s'il présente la partie sur un\
             \ écran, sans répondre. Vrai par défaut"
+        guestsAllowed:
+          type:
+          - boolean
+          - "null"
+          description: "Vrai si la partie se rejoint aussi sans compte, avec un pseudo\
+            \ ; faux si elle est réservée aux comptes. Vrai par défaut"
     ContentReport:
       type: object
       properties:
@@ -2870,8 +2880,9 @@ components:
           type:
           - string
           - "null"
-          description: "Le pseudo du joueur dans la partie ; absent : le nom de son\
-            \ profil"
+          description: "Le pseudo du joueur dans la partie. Avec un compte, absent\
+            \ : le nom de son profil. Sans compte, obligatoire : des lettres et des\
+            \ chiffres, rendu unique dans la partie"
           maxLength: 30
         color:
           description: La couleur de sa pastille ; VIOLET par défaut
@@ -2881,6 +2892,101 @@ components:
           anyOf:
           - $ref: "#/components/schemas/PlayerColor"
           - type: "null"
+    JoinedCodeGame:
+      type: object
+      properties:
+        settings:
+          description: Les réglages d'une partie à code ; absents pour une partie
+            de groupe
+          type:
+          - object
+          - "null"
+          anyOf:
+          - $ref: "#/components/schemas/CodeGameSettings"
+          - type: "null"
+        code:
+          type:
+          - string
+          - "null"
+          description: "Le code à six chiffres d'une partie à code, tant qu'il vaut\
+            \ : en salle d'attente. Absent pour une partie de groupe, et dès que la\
+            \ partie a démarré"
+        subject:
+          type: string
+          description: "Slug du sujet de la partie, ou du premier si elle en mêle\
+            \ plusieurs"
+        players:
+          type: array
+          items:
+            $ref: "#/components/schemas/LivePlayer"
+          description: "Les joueurs connectés, dans l'ordre d'arrivée ; un hôte qui\
+            \ présente n'en est pas"
+        groupId:
+          description: Le groupe de la partie ; absent pour une partie à code
+          type:
+          - string
+          - "null"
+          anyOf:
+          - $ref: "#/components/schemas/UUID"
+          - type: "null"
+        subjects:
+          type: array
+          items:
+            type: string
+          description: Slugs de tous les sujets de la partie
+        hostId:
+          $ref: "#/components/schemas/UUID"
+        rematchGameId:
+          description: "La partie ouverte par l'hôte pour rejouer avec les mêmes joueurs,\
+            \ une fois celle-ci finie : chacun y a déjà sa place"
+          type:
+          - string
+          - "null"
+          anyOf:
+          - $ref: "#/components/schemas/UUID"
+          - type: "null"
+        standings:
+          type: array
+          items:
+            $ref: "#/components/schemas/LiveStanding"
+          description: "Le classement, sur les questions déjà corrigées ; ex æquo\
+            \ au même rang"
+        createdAt:
+          $ref: "#/components/schemas/Instant"
+        round:
+          description: "La question en cours, ou la dernière posée ; absente en salle\
+            \ d'attente"
+          type: object
+          anyOf:
+          - $ref: "#/components/schemas/LiveRound"
+          - type: "null"
+        id:
+          $ref: "#/components/schemas/UUID"
+        status:
+          $ref: "#/components/schemas/LiveGameStatus"
+        playerId:
+          description: "L'identifiant du joueur dans la partie : sa ligne parmi les\
+            \ joueurs et au classement"
+          type: string
+          $ref: "#/components/schemas/UUID"
+        guestToken:
+          type:
+          - string
+          - "null"
+          description: "Le jeton d'un invité, rendu une seule fois à qui rejoint sans\
+            \ compte : à renvoyer dans l'en-tête X-Guest-Token. Il ne vaut que pour\
+            \ cette partie. Absent avec un compte"
+      required:
+      - subject
+      - players
+      - subjects
+      - hostId
+      - standings
+      - createdAt
+      - round
+      - id
+      - status
+      - playerId
     Leaderboard:
       type: object
       properties:
@@ -3229,7 +3335,9 @@ components:
         round:
           description: "La question en cours, ou la dernière posée ; absente en salle\
             \ d'attente"
-          type: object
+          type:
+          - object
+          - "null"
           anyOf:
           - $ref: "#/components/schemas/LiveRound"
           - type: "null"
@@ -3256,7 +3364,6 @@ components:
       - createdAt
       - status
       - players
-      - round
       - standings
     LiveGameResult:
       type: object
@@ -3311,12 +3418,17 @@ components:
         answered:
           type: boolean
           description: A répondu à la question en cours
+        guest:
+          type: boolean
+          description: "Vrai pour un invité, qui joue sans compte : userId ne désigne\
+            \ alors que sa place"
       required:
       - userId
       - displayName
       - color
       - host
       - answered
+      - guest
     LiveQueueStatus:
       type: object
       properties:
@@ -3458,6 +3570,10 @@ components:
           format: int64
           description: "Son temps moyen par réponse donnée ; absent s'il n'a répondu\
             \ à rien, et dans un résultat conservé"
+        guest:
+          type: boolean
+          description: "Vrai pour un invité, qui joue sans compte : userId ne désigne\
+            \ alors que sa place"
       required:
       - rank
       - userId
@@ -3467,6 +3583,7 @@ components:
       - correctCount
       - lastPoints
       - lastSpeedPoints
+      - guest
     LocalDate:
       type: string
       format: date
@@ -5437,6 +5554,7 @@ components:
       - RANKED_DUEL
       - LIVE_GAME
       - CODE_GAME
+      - GUEST_PLAY
       - GROUP_CHALLENGE
       - QUEST
       - LEVEL_CHECK
@@ -5974,8 +6092,10 @@ paths:
       - SecurityScheme: []
   /api/v1/code-games/joins:
     post:
-      summary: "Rejoint la partie de ce code, avec un pseudo et une couleur ; la refaire\
-        \ les met à jour"
+      summary: "Rejoint la partie de ce code, avec un pseudo et une couleur. Avec\
+        \ un compte, la refaire les met à jour. Sans compte, on entre en invité :\
+        \ le pseudo est obligatoire, et la réponse porte le jeton de la place, à renvoyer\
+        \ dans l'en-tête X-Guest-Token"
       operationId: joinCodeGame
       tags:
       - Live
@@ -5987,11 +6107,12 @@ paths:
         required: true
       responses:
         "200":
-          description: "La partie, où l'utilisateur a désormais sa place"
+          description: "La partie, où l'appelant a désormais sa place, et son identifiant\
+            \ de joueur"
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/LiveGame"
+                $ref: "#/components/schemas/JoinedCodeGame"
         "400":
           description: Requête invalide
           content:
@@ -6000,7 +6121,8 @@ paths:
                 $ref: "#/components/schemas/ProblemDetail"
         "404":
           description: "Code inconnu, mal formé, expiré, ou d'une partie déjà commencé\
-            e : la même réponse"
+            e ; sans compte, aussi celui d'une partie réservée aux comptes : la mê\
+            me réponse"
           content:
             application/problem+json:
               schema:
@@ -6011,8 +6133,16 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: "Sans compte : pseudo absent, ou fait d'autre chose que de\
+            \ lettres et de chiffres"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
         "429":
-          description: "Trop de codes ratés : réessayer dans quelques minutes"
+          description: "Trop de codes ratés, par ce compte ou, sans compte, par l'ensemble\
+            \ des visiteurs : réessayer dans quelques minutes"
           content:
             application/problem+json:
               schema:
@@ -6022,7 +6152,7 @@ paths:
   /api/v1/code-games/lookups:
     post:
       summary: "Ce que le code désigne, sans rejoindre la partie : son hôte, ses sujets,\
-        \ ses joueurs présents"
+        \ ses joueurs présents. Avec ou sans compte"
       operationId: lookUpCodeGame
       tags:
       - Live
@@ -6047,13 +6177,15 @@ paths:
                 $ref: "#/components/schemas/ProblemDetail"
         "404":
           description: "Code inconnu, mal formé, expiré, ou d'une partie déjà commencé\
-            e : la même réponse"
+            e ; sans compte, aussi celui d'une partie réservée aux comptes : la mê\
+            me réponse"
           content:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
         "429":
-          description: "Trop de codes ratés : réessayer dans quelques minutes"
+          description: "Trop de codes ratés, par ce compte ou, sans compte, par l'ensemble\
+            \ des visiteurs : réessayer dans quelques minutes"
           content:
             application/problem+json:
               schema:
@@ -6779,7 +6911,8 @@ paths:
       - SecurityScheme: []
   /api/v1/live-games/{gameId}:
     get:
-      summary: L'état de la partie à cet instant
+      summary: "L'état de la partie à cet instant. Avec un compte, ou avec le jeton\
+        \ d'un invité de cette partie"
       operationId: getLiveGame
       tags:
       - Live
@@ -6789,6 +6922,12 @@ paths:
         required: true
         schema:
           $ref: "#/components/schemas/UUID"
+      - description: "Le jeton d'un invité, reçu en rejoignant la partie sans compte\
+          \ ; ignoré avec un compte"
+        name: X-Guest-Token
+        in: header
+        schema:
+          type: string
       responses:
         "200":
           description: La partie
@@ -6796,6 +6935,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/LiveGame"
+        "401":
+          description: "Ni compte, ni jeton d'invité valable pour cette partie"
         "404":
           description: "Partie inconnue ou fermée, ou que l'utilisateur ne peut pas\
             \ voir"
@@ -6808,7 +6949,8 @@ paths:
   /api/v1/live-games/{gameId}/answers:
     post:
       summary: "Répond à la question en cours ; seule la première réponse compte,\
-        \ la correction vient à la fin du chrono"
+        \ la correction vient à la fin du chrono. Avec un compte, ou avec le jeton\
+        \ d'un invité de cette partie"
       operationId: answerLiveQuestion
       tags:
       - Live
@@ -6818,6 +6960,12 @@ paths:
         required: true
         schema:
           $ref: "#/components/schemas/UUID"
+      - description: "Le jeton d'un invité, reçu en rejoignant la partie sans compte\
+          \ ; ignoré avec un compte"
+        name: X-Guest-Token
+        in: header
+        schema:
+          type: string
       requestBody:
         content:
           application/json:
@@ -6831,6 +6979,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/LiveGame"
+        "401":
+          description: "Ni compte, ni jeton d'invité valable pour cette partie"
         "400":
           description: Requête invalide
           content:

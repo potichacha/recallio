@@ -5,13 +5,16 @@ import java.util.List;
 
 /**
  * Les réglages d'une partie à code (planche « Partie », ADR 0080), que l'hôte change tant que la partie n'a pas démarré.
+ * Elle s'ouvre par défaut à qui n'a pas de compte (ADR 0082) : l'hôte peut la réserver aux comptes.
  *
  * @param subjectSlugs les sujets de la partie, sans doublon, dans l'ordre choisi
  * @param questionCount le nombre de questions voulu ; la partie en pose moins si les sujets n'en ont pas autant
  * @param questionSeconds le chrono d'une question
  * @param hostPlays vrai si l'hôte répond aux questions ; faux s'il présente la partie sur un écran, sans jouer
+ * @param guestsAllowed vrai si la partie se rejoint aussi sans compte, avec un pseudo (ADR 0082)
  */
-public record CodeGameSettings(List<String> subjectSlugs, int questionCount, int questionSeconds, boolean hostPlays) {
+public record CodeGameSettings(
+        List<String> subjectSlugs, int questionCount, int questionSeconds, boolean hostPlays, boolean guestsAllowed) {
 
     public static final int MAX_SUBJECTS = 5;
 
@@ -24,6 +27,9 @@ public record CodeGameSettings(List<String> subjectSlugs, int questionCount, int
     public static final int DEFAULT_QUESTION_SECONDS = 20;
 
     public static final boolean DEFAULT_HOST_PLAYS = true;
+
+    /** La planche « Rejoindre » l'annonce : « Pas besoin de compte ». */
+    public static final boolean DEFAULT_GUESTS_ALLOWED = true;
 
     public CodeGameSettings {
         subjectSlugs = List.copyOf(new LinkedHashSet<>(subjectSlugs));
@@ -38,8 +44,13 @@ public record CodeGameSettings(List<String> subjectSlugs, int questionCount, int
         }
     }
 
+    /** Des réglages qui ne disent rien des invités : la partie leur est ouverte, comme par défaut. */
+    public CodeGameSettings(List<String> subjectSlugs, int questionCount, int questionSeconds, boolean hostPlays) {
+        this(subjectSlugs, questionCount, questionSeconds, hostPlays, DEFAULT_GUESTS_ALLOWED);
+    }
+
     /** Les mêmes réglages, pour un hôte qui joue : celui qui hérite du rôle était déjà un joueur. */
     public CodeGameSettings withHostPlaying() {
-        return new CodeGameSettings(subjectSlugs, questionCount, questionSeconds, true);
+        return new CodeGameSettings(subjectSlugs, questionCount, questionSeconds, true, guestsAllowed);
     }
 }

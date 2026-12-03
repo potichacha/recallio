@@ -147,6 +147,36 @@ public final class LiveExceptions {
         }
     }
 
+    /**
+     * Trop de codes ratés sans compte, tous visiteurs confondus (ADR 0082) : le serveur ne connaît pas les adresses, il
+     * ne sait donc pas qui essaie. Plus personne n'entre sans compte jusqu'à la fin de la fenêtre ; les comptes ne sont
+     * pas touchés.
+     */
+    public static final class TooManyGuestAttemptsException extends TooManyRequestsException {
+
+        public static final String CODE = "live.too-many-guest-attempts";
+
+        public TooManyGuestAttemptsException() {
+            super(
+                    CODE,
+                    "Trop de codes ont été essayés sans compte ces dernières minutes. Réessaie dans quelques minutes,"
+                            + " ou connecte-toi pour rejoindre la partie.");
+        }
+    }
+
+    /** Le pseudo d'un invité est obligatoire, court, fait de lettres et de chiffres (ADR 0082). */
+    public static final class InvalidGuestNameException extends DomainException {
+
+        public static final String CODE = "live.guest-name-invalid";
+
+        public InvalidGuestNameException() {
+            super(
+                    CODE,
+                    "Choisis un pseudo de 1 à " + GuestName.MAX_LENGTH
+                            + " caractères, fait de lettres et de chiffres.");
+        }
+    }
+
     /** Un compte n'ouvre que quelques parties à code à la fois (ADR 0080). */
     public static final class TooManyHostedGamesException extends ConflictException {
 

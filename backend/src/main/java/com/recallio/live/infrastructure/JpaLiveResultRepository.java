@@ -19,7 +19,8 @@ import java.util.UUID;
 
 /**
  * Requêtes natives : un résultat s'écrit une fois, en bloc, et se relit tel quel. La couleur d'un joueur et ses temps de
- * réponse ne sont pas gardés : ils ne servent qu'à l'écran de fin, lu depuis la partie en mémoire.
+ * réponse ne sont pas gardés : ils ne servent qu'à l'écran de fin, lu depuis la partie en mémoire. La ligne d'un
+ * invité (ADR 0082) est marquée ; son nom et son identifiant, déjà anonymes dans le résultat, ne désignent personne.
  */
 @ApplicationScoped
 public class JpaLiveResultRepository implements LiveResultRepository {
@@ -61,8 +62,9 @@ public class JpaLiveResultRepository implements LiveResultRepository {
         for (Standing standing : result.standings()) {
             entityManager
                     .createNativeQuery("""
-                            insert into live_game_player (game_id, user_id, display_name, rank, score, correct_count)
-                            values (:gameId, :userId, :displayName, :rank, :score, :correctCount)
+                            insert into live_game_player
+                                (game_id, user_id, display_name, rank, score, correct_count, guest)
+                            values (:gameId, :userId, :displayName, :rank, :score, :correctCount, :guest)
                             """)
                     .setParameter("gameId", result.gameId())
                     .setParameter("userId", standing.userId())
@@ -70,6 +72,7 @@ public class JpaLiveResultRepository implements LiveResultRepository {
                     .setParameter("rank", standing.rank())
                     .setParameter("score", standing.score())
                     .setParameter("correctCount", standing.correctCount())
+                    .setParameter("guest", standing.guest())
                     .executeUpdate();
         }
     }
@@ -111,7 +114,7 @@ public class JpaLiveResultRepository implements LiveResultRepository {
     private Map<UUID, List<Standing>> standingsOf(List<UUID> gameIds) {
         List<?> rows = entityManager
                 .createNativeQuery("""
-                        select game_id, user_id, display_name, rank, score, correct_count
+                        select game_id, user_id, display_name, rank, score, correct_count, guest
                         from live_game_player
                         where game_id = any(cast(:gameIds as uuid[]))
                         order by game_id, rank, display_name
@@ -133,7 +136,8 @@ public class JpaLiveResultRepository implements LiveResultRepository {
                             null,
                             0,
                             null,
-                            null));
+                            null,
+                            (Boolean) columns[6]));
         }
         return byGame;
     }

@@ -116,11 +116,13 @@ class CodeGameSocketTest {
                 .post(CODE_GAMES)
                 .then()
                 .statusCode(401);
-        json("{\"code\": \"483921\"}").post(LOOKUPS).then().statusCode(401);
-        json("{\"code\": \"483921\", \"displayName\": \"Sam\"}")
-                .post(JOINS)
+        // Chercher un code et rejoindre sa partie se font aussi sans compte (ADR 0082) : voir GuestPlaySocketTest.
+        given().get(gameId).then().statusCode(401);
+        json("{\"question\": 0, \"selectedChoices\": [0]}")
+                .post(gameId + "/answers")
                 .then()
                 .statusCode(401);
+        given().post(gameId + "/start").then().statusCode(401);
         json("{\"subjects\": [\"quiz\"]}").put(gameId + "/settings").then().statusCode(401);
         given().post(gameId + "/reveal").then().statusCode(401);
         given().post(gameId + "/rematch").then().statusCode(401);
