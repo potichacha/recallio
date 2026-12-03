@@ -6,7 +6,7 @@
 
 # Les bibliothèques de Spring Boot (ADR 0060), téléchargées pendant la construction : le conteneur, lui, n'a pas de
 # réseau. Maven vérifie l'empreinte de chaque fichier (-C) ; JUnit et ce qu'il embarque restent ceux du lanceur.
-FROM maven:3.9.16-eclipse-temurin-25 AS libraries
+FROM maven:3.10.0-eclipse-temurin-27 AS libraries
 WORKDIR /build
 COPY libraries/pom.xml .
 RUN mvn -B -C -q dependency:copy-dependencies -DoutputDirectory=/lib \
@@ -15,7 +15,7 @@ RUN mvn -B -C -q dependency:copy-dependencies -DoutputDirectory=/lib \
 # Quarkus (ADR 0061) : le projet modèle juge une fois son exercice de chauffe, ce qui remplit le dépôt Maven de tout ce
 # que @QuarkusTest résout au démarrage, puis écrit le classpath des tests. Le conteneur n'exécute pas Maven : javac
 # compile, et Quarkus construit l'application à partir du pom.xml et de ce dépôt, hors ligne.
-FROM maven:3.9.16-eclipse-temurin-25 AS quarkus
+FROM maven:3.10.0-eclipse-temurin-27 AS quarkus
 WORKDIR /build
 COPY quarkus/pom.xml .
 COPY quarkus/application.properties src/main/resources/
