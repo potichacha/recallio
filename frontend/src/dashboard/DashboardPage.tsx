@@ -4,7 +4,6 @@ import { useProfile } from '../api/profile'
 import { useProgress } from '../api/progress'
 import { useQuests } from '../api/quests'
 import { useReviewStats } from '../api/stats'
-import { useLayoutMode } from '../components/layoutMode'
 import { Rico } from '../components/Rico'
 import { ErrorState } from '../components/states/ErrorState'
 import { loadSessionSettings } from '../review/sessionSettings'
@@ -23,7 +22,6 @@ import { ricoWord } from './ricoWord'
  * jour, le calendrier, la progression par sujet. Un nouveau venu ne voit aucun bloc à zéro.
  */
 export function DashboardPage() {
-  useLayoutMode({ wide: true })
   const profile = useProfile()
   const progress = useProgress()
   const stats = useReviewStats()

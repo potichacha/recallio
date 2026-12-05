@@ -140,6 +140,32 @@ ADR révisera l'ADR 0046. Quatre planches la décrivent (`Classe`, `DuelResultat
 fait 39. Claude a recommandé d'attendre la bêta, un classement n'ayant de sens qu'avec des joueurs ; le propriétaire
 l'inscrit dans la refonte. L'échelle ne nomme que les profils publics : le profil reste privé par défaut (ADR 0043).
 
+## Note du 2026-12-03 : le premier contact (étape 11)
+
+La page publique, le premier login et le test de niveau prennent le style des planches `Landing`, `Onboarding` et
+`TestNiveau`, sans changement du backend ni des règles (ADR 0052, 0064, 0066, 0068).
+
+- **La page publique** : un bloc d'accroche à la couleur de la marque, avec Rico devant son disque jaune, la première
+  question de l'essai dans une carte claire, les trois portes et « Créer mon compte gratuit ». Sur un téléphone,
+  l'en-tête se pose sur le bloc (mode `hero` de la mise en page) : il garde sa place, rien ne bouge quand la page
+  arrive. Sous le bloc, ce que la planche, d'un seul écran, ne montre pas : les chiffres du catalogue, les trois portes
+  en détail, « Comment ça marche » et les sujets.
+- **Elle n'annonce que ce qui existe** : « sans compte » ne se dit que de l'essai ; s'entraîner et jouer demandent un
+  compte, et la page ne promet pas le contraire. Ni prix, ni amis.
+- **Le premier login**, une étape par écran, avec une progression en segments et un retour : le but, puis le sujet,
+  puis la date de l'entretien (qui prépare un entretien) ou le choix entre le Tour et le test de niveau (qui apprend un
+  langage) ; qui débute n'a que deux écrans. Rien n'est enregistré avant le dernier écran, par les mêmes appels
+  qu'avant, vers les mêmes destinations. Sans la navigation sur un téléphone.
+- **Le test de niveau**, sans la navigation sur un téléphone, avec une croix : une question à la fois ; le serveur
+  corrigeant un domaine entier, le verdict arrive après la dernière question du domaine, dans le panneau d'une leçon,
+  avec la correction de chaque question. « Je ne sais pas encore » envoie une réponse vide, que le serveur compte
+  fausse.
+- **Écarts avec les planches** : la navigation reste sur la page publique, qui est aussi l'accueil d'un visiteur ; les
+  choix de l'essai en liste et un bouton « Vérifier », comme en révision ; Rico ne bouge pas (ADR 0058) ; pas de
+  retour au premier écran du premier login, où il n'y a rien avant ; pas d'écran « temps par jour », la durée se
+  choisissant sur l'écran de la première session (ADR 0048) ; les domaines du test en pastilles numérotées qui passent
+  à la ligne, un sujet en comptant une douzaine, et seul le domaine en cours est nommé.
+
 ## Note du 2026-12-01 : le chemin (étape 3)
 
 Le chemin est livré sur la porte « Apprendre » (`frontend/src/learn/`), sans changement du backend : il lit le sommaire

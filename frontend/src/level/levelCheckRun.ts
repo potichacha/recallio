@@ -18,3 +18,12 @@ export function isOver(verdicts: DomainVerdict[], domainCount: number): boolean 
 export function notionCount(count: number): string {
   return `${count} notion${count > 1 ? 's' : ''}`
 }
+
+/** Le nombre de questions lues et répondues en une minute, d'après l'ADR 0068 : vingt-quatre en cinq minutes environ. */
+const QUESTIONS_PER_MINUTE = 5
+
+/** La durée du test si l'on connaît tous ses domaines, en minutes entières : « environ 5 min ». */
+export function estimatedMinutes(domains: { questions: unknown[] }[]): number {
+  const questions = domains.reduce((total, domain) => total + domain.questions.length, 0)
+  return Math.max(1, Math.ceil(questions / QUESTIONS_PER_MINUTE))
+}

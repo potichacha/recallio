@@ -127,11 +127,19 @@ describe('LevelCheckPage (ADR 0068)', () => {
     renderAt('/subjects/go/level-check', signedIn())
 
     expect(await screen.findByRole('heading', { name: 'Test de niveau : Go' })).toBeInTheDocument()
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+    expect(screen.getByText('Tu connais déjà un peu Go ?')).toBeVisible()
     expect(
       screen.getByText(
-        'Tu connais déjà un peu Go ? Deux questions par domaine des bases ; deux domaines ratés de suite arrêtent le test. Chaque domaine réussi est sauté dans le Tour et passe après le reste en révision.',
+        'Deux questions par domaine des bases, une à la fois. Chaque domaine réussi est sauté dans le Tour et passe après le reste en révision. On s’arrête dès que ça coince : deux domaines ratés de suite, et le Tour prend le relais.',
       ),
     ).toBeVisible()
+    // Cinq questions : une minute. La croix quitte le test pour le chemin du sujet.
+    expect(screen.getByText('environ 1 min')).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Quitter le test' })).toHaveAttribute(
+      'href',
+      '/learn?subject=go',
+    )
     expect(
       screen.getByText('Tu as déjà passé ce test : 3 notions sautées. Le refaire n’enlève rien.'),
     ).toBeVisible()
@@ -154,14 +162,23 @@ describe('LevelCheckPage (ADR 0068)', () => {
     expect(
       screen.getByRole('heading', { name: 'Domaine 1 sur 4 : Bases du langage' }),
     ).toBeInTheDocument()
-    const validate = screen.getByRole('button', { name: 'Valider' })
-    expect(validate).toBeDisabled()
+    // Une question à la fois : la première du domaine, puis « Continuer » ; rien ne part avant la dernière.
+    expect(screen.getByText('Question 1 sur 2 · Vrai ou faux')).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'Trou 1' })).not.toBeInTheDocument()
+    const goOn = screen.getByRole('button', { name: 'Continuer' })
+    expect(goOn).toBeDisabled()
     await userEvent.click(screen.getByRole('radio', { name: 'Faux' }))
+    await userEvent.click(goOn)
+    expect(sentRequests(fetchMock).some((request) => request.method === 'POST')).toBe(false)
+    expect(screen.queryByRole('radio', { name: 'Faux' })).not.toBeInTheDocument()
+    const validate = screen.getByRole('button', { name: 'Valider' })
     expect(validate).toBeDisabled()
     await userEvent.type(screen.getByRole('textbox', { name: 'Trou 1' }), 'main')
     await userEvent.click(validate)
 
     expect(await screen.findByText('Domaine réussi : tu sautes 9 notions')).toBeInTheDocument()
+    // La correction du domaine : ses deux questions, chacune avec son explication.
+    expect(screen.getByText('Non.')).toBeVisible()
     expect(screen.getByText('Le package main.')).toBeVisible()
     // Au clavier : le focus passe sur « Domaine suivant », Entrée y mène.
     expect(screen.getByRole('button', { name: 'Domaine suivant' })).toHaveFocus()
@@ -170,6 +187,18 @@ describe('LevelCheckPage (ADR 0068)', () => {
     expect(
       await screen.findByRole('heading', { name: 'Domaine 2 sur 4 : Les collections' }),
     ).toBeInTheDocument()
+    // Les pastilles des domaines : le premier est réussi, le deuxième est en cours.
+    const dots = within(screen.getByRole('list', { name: 'Les domaines du test' }))
+    expect(dots.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'Bases du langage : réussi',
+      '2Les collections : en cours',
+      '3Les fonctions',
+      '4Les erreurs',
+    ])
+    expect(dots.getByText('Les collections : en cours').closest('li')).toHaveAttribute(
+      'aria-current',
+      'step',
+    )
     await userEvent.click(screen.getByRole('radio', { name: 'Non' }))
     await userEvent.click(screen.getByRole('button', { name: 'Valider' }))
     expect(await screen.findByText('À voir dans le Tour')).toBeInTheDocument()
@@ -271,7 +300,7 @@ describe('LevelCheckPage (ADR 0068)', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('Merci : le signalement est envoyé')
     // Le signalement n'est pas imbriqué dans le domaine : l'envoyer ne le valide pas.
     expect(sentRequests(fetchMock).some((request) => request.url.includes('/domains/'))).toBe(false)
-    expect(screen.getByRole('button', { name: 'Valider' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Continuer' })).toBeDisabled()
   })
 
   it('keeps the result list when a domain known from before is failed again', async () => {
@@ -296,6 +325,59 @@ describe('LevelCheckPage (ADR 0068)', () => {
     const end = await screen.findByRole('region', { name: 'Test terminé' })
     expect(end).toHaveTextContent('3 notions sautées')
     expect(within(end).getByRole('listitem')).toHaveTextContent('Déjà connu, d’un test précédent')
+  })
+
+  it('passes a question without an answer with « Je ne sais pas encore », and stops kindly', async () => {
+    const fetchMock = stubApi({
+      ...SIGNED_IN_API,
+      ...TOUR_API,
+      [LEVEL_CHECK]: { body: levelCheck() },
+      [checked('bases')]: {
+        body: {
+          ...BASES_PASSED,
+          passed: false,
+          corrections: BASES_PASSED.corrections.map((correction) => ({
+            ...correction,
+            correct: false,
+          })),
+          knownNotions: 0,
+        },
+      },
+      [checked('collections')]: { body: result('collections', false, 0) },
+    })
+    renderAt('/subjects/go/level-check', signedIn())
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Commencer le test' }))
+    // Un choix coché, puis « Je ne sais pas encore » : la question part sans réponse.
+    await userEvent.click(screen.getByRole('radio', { name: 'Vrai' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Je ne sais pas encore' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Je ne sais pas encore' }))
+
+    expect(await screen.findByText('À voir dans le Tour')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'Rien de grave : ce domaine reste au programme, et le Tour te le fera découvrir pas à pas.',
+      ),
+    ).toBeVisible()
+    const [first] = sentRequests(fetchMock).filter((request) => request.method === 'POST')
+    expect(await first?.json()).toEqual({
+      answers: [
+        { cardId: 'q1', answer: { selectedChoices: [] } },
+        { cardId: 'q2', answer: { filledBlanks: [''] } },
+      ],
+    })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Domaine suivant' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Je ne sais pas encore' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Voir le résultat' }))
+
+    const end = await screen.findByRole('region', { name: 'Test terminé' })
+    expect(end).toHaveTextContent('Aucune notion sautée')
+    expect(end).toHaveTextContent(
+      'C’est ce qu’il cherchait : l’endroit où le Tour doit reprendre, pas à pas.',
+    )
+    // Où reprendre : la première notion ni validée, ni connue, nommée.
+    expect(await within(end).findByText(/^Le Tour reprend à/)).toBeInTheDocument()
   })
 
   it('says when the subject has no level check', async () => {

@@ -7,6 +7,7 @@ import { useTour, useTourProgress } from '../api/tour'
 import { Celebration } from '../components/Celebration'
 import { Rico } from '../components/Rico'
 import { button } from '../components/ui/button'
+import { eyebrow } from '../components/ui/typography'
 import { useFocusOnAppear } from '../components/useFocusOnAppear'
 import { firstStepToDiscover, tourPath } from '../tour/tourSteps'
 import { notionCount, type DomainVerdict } from './levelCheckRun'
@@ -35,26 +36,26 @@ export function LevelCheckResult({
   const stopped = verdicts.length < check.domains.length
   const passedNow = verdicts.some((verdict) => verdict.passed)
   return (
-    <section aria-labelledby="level-check-result" className="flex flex-col gap-5">
-      <div className="relative flex items-center gap-4">
+    <section aria-labelledby="level-check-result" className="flex flex-col gap-4 pb-4">
+      <div className="relative flex items-center gap-3">
         {passedNow && <Celebration />}
-        <Rico pose={passedNow ? 'cheering' : 'neutral'} decorative />
-        <div className="flex flex-1 flex-col gap-1 rounded-2xl bg-brand p-5 text-on-brand shadow-press">
-          <h2 id="level-check-result" className="text-sm font-bold uppercase">
+        <Rico pose={passedNow ? 'cheering' : 'comforting'} size={96} decorative />
+        <div className="flex flex-1 flex-col gap-1 rounded-2xl bg-hero p-4.5 text-on-hero shadow-hero">
+          <h2 id="level-check-result" className={`${eyebrow()} text-on-hero-muted`}>
             Test terminé
           </h2>
-          <p className="text-2xl font-extrabold motion-safe:animate-pop">
+          <p className="text-[1.625rem] leading-tight font-black tracking-[-0.025rem] motion-safe:animate-pop">
             {knownNotions > 0 ? skipped(knownNotions) : 'Aucune notion sautée'}
           </p>
         </div>
       </div>
-      <p className="text-ink-soft">
+      <p className="font-bold text-ink-soft">
         {stopped
-          ? 'Deux domaines ratés de suite : le test s’arrête là. Le Tour t’attend pour la suite.'
+          ? 'Deux domaines ratés de suite : le test s’arrête là. C’est ce qu’il cherchait : l’endroit où le Tour doit reprendre, pas à pas.'
           : 'Tous les domaines des bases sont passés.'}{' '}
         Les notions sautées le sont dans le Tour, et passent après le reste en révision.
       </p>
-      <ul aria-label="Les domaines des bases" className="flex flex-col gap-2">
+      <ul aria-label="Les domaines des bases" className="flex flex-col gap-2.5">
         {check.domains.map((domain) => (
           <DomainLine
             key={domain.id}
@@ -73,11 +74,11 @@ export function LevelCheckResult({
 function DomainLine({ domain, verdict }: { domain: LevelCheckDomain; verdict?: DomainVerdict }) {
   const { icon, text } = verdictOf(domain, verdict)
   return (
-    <li className="flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3">
+    <li className="flex items-center gap-3 rounded-2xl border-2 border-line bg-surface px-4 py-3">
       {icon}
       <span className="flex flex-col">
-        <span className="font-semibold">{domain.title}</span>
-        <span className="text-sm text-ink-muted">{text}</span>
+        <span className="font-black">{domain.title}</span>
+        <span className="text-sm font-bold text-ink-muted">{text}</span>
       </span>
     </li>
   )
@@ -99,7 +100,7 @@ function verdictOf(domain: LevelCheckDomain, verdict?: DomainVerdict) {
   }
   if (verdict) {
     return {
-      icon: <XCircle weight="bold" aria-hidden className="size-7 shrink-0 text-danger" />,
+      icon: <XCircle weight="fill" aria-hidden className="size-7 shrink-0 text-danger" />,
       text: 'À voir dans le Tour',
     }
   }
@@ -109,7 +110,7 @@ function verdictOf(domain: LevelCheckDomain, verdict?: DomainVerdict) {
   }
 }
 
-/** « Continuer le Tour » : vers la première notion ni validée, ni connue. */
+/** « Continuer le Tour » : vers la première notion ni validée, ni connue, que l'écran nomme. */
 function ContinueTour({ subject }: { subject: string }) {
   const tour = useTour(subject)
   const progress = useTourProgress(subject, true)
@@ -121,13 +122,29 @@ function ContinueTour({ subject }: { subject: string }) {
           new Set(progress.data.knownNotions),
         )
       : undefined
+  const resumeAt =
+    step &&
+    tour.data?.domains
+      .flatMap((domain) => domain.chapters)
+      .flatMap((chapter) => chapter.notions)
+      .find((notion) => notion.slug === step.notion)?.title
   return (
-    <Link
-      to={step ? tourPath(subject, step) : `/subjects/${encodeURIComponent(subject)}/tour`}
-      className={`self-start ${button()}`}
-    >
-      Continuer le Tour
-    </Link>
+    <div className="flex flex-col gap-2">
+      {/* Où le Tour reprend ; sa place est tenue pendant que le sommaire charge. */}
+      <p className="min-h-6 font-bold text-ink-soft">
+        {resumeAt && (
+          <>
+            Le Tour reprend à <strong className="font-black text-ink">{resumeAt}</strong>.
+          </>
+        )}
+      </p>
+      <Link
+        to={step ? tourPath(subject, step) : `/subjects/${encodeURIComponent(subject)}/tour`}
+        className={`w-full md:w-auto md:min-w-56 md:self-start ${button({ size: 'lg' })}`}
+      >
+        Continuer le Tour
+      </Link>
+    </div>
   )
 }
 
@@ -162,7 +179,7 @@ function CancelLevelCheck({
       aria-labelledby="level-check-cancel"
       className="flex flex-col items-start gap-3 rounded-2xl border border-danger-line bg-danger-soft p-4"
     >
-      <p id="level-check-cancel" className="font-semibold">
+      <p id="level-check-cancel" className="font-extrabold">
         Annuler le test ? Le Tour et tes révisions reprendront toutes les bases de {title}.
       </p>
       <div className="flex flex-wrap gap-3">
@@ -185,7 +202,7 @@ function CancelLevelCheck({
         </button>
       </div>
       {cancel.error && (
-        <p role="alert" className="text-sm text-danger-strong">
+        <p role="alert" className="text-sm font-bold text-danger-strong">
           {cancel.error instanceof ApiError
             ? cancel.error.message
             : 'Le test n’a pas pu être annulé : réessaie.'}

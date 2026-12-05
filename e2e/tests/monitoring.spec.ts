@@ -20,7 +20,7 @@ test.describe('Suivi des erreurs (ADR 0070)', () => {
     await page.goto('/')
     await expect(
       page.getByRole('heading', {
-        name: 'Prêt pour ton entretien technique, dix minutes par jour.',
+        name: 'Prêt pour ton entretien technique.',
       }),
     ).toBeVisible()
     await page.waitForLoadState('networkidle')

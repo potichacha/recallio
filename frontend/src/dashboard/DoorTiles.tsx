@@ -5,7 +5,7 @@ const TILE =
   'flex flex-col gap-2.5 rounded-2xl p-4 motion-safe:transition-transform motion-safe:duration-75 motion-safe:active:translate-y-1 md:gap-2 md:rounded-3xl md:p-5 xl:flex-1'
 
 /** L'écusson de « S'entraîner » : un éclair, sur le bleu de la porte. */
-function PracticeBadge() {
+export function PracticeBadge() {
   return (
     <svg aria-hidden="true" viewBox="0 0 52 52" className="size-13 shrink-0">
       <rect width="52" height="52" rx="16" className="fill-info" />
@@ -15,7 +15,7 @@ function PracticeBadge() {
 }
 
 /** L'écusson de « Jouer » : une coupe. */
-function PlayBadge() {
+export function PlayBadge() {
   return (
     <svg aria-hidden="true" viewBox="0 0 52 52" className="size-13 shrink-0">
       <rect width="52" height="52" rx="16" className="fill-badge-play" />

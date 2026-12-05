@@ -1,7 +1,7 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { renderAt, sentRequests, stubApi, TEST_SUBJECTS } from '../test/render'
+import { fakeSession, renderAt, sentRequests, stubApi, TEST_SUBJECTS } from '../test/render'
 
 const card = (overrides: Record<string, unknown>) => ({
   choices: [],
@@ -51,7 +51,7 @@ const visits = (fetchMock: ReturnType<typeof stubApi>) =>
 // Une session de navigateur par test : la visite y est comptée une fois.
 beforeEach(() => sessionStorage.clear())
 
-describe('LandingPage (ADR 0058)', () => {
+describe('LandingPage (ADR 0058, 0077)', () => {
   it('counts the visit once per browser session (ADR 0064)', async () => {
     const fetchMock = stubApi(API)
     renderAt('/')
@@ -80,7 +80,7 @@ describe('LandingPage (ADR 0058)', () => {
     expect(
       await screen.findByRole('heading', {
         level: 1,
-        name: 'Prêt pour ton entretien technique, dix minutes par jour.',
+        name: 'Prêt pour ton entretien technique.',
       }),
     ).toBeInTheDocument()
     await waitFor(() => expect(visits(fetchMock)).toHaveLength(1))
@@ -105,6 +105,9 @@ describe('LandingPage (ADR 0058)', () => {
 
     const trial = within(await screen.findByRole('region', { name: 'Essaie tout de suite' }))
     await userEvent.click(await trial.findByRole('radio', { name: /Faux/ }))
+    // Où l'on en est dans l'essai, d'après le serveur ; et ce que l'essai garde : rien.
+    expect(trial.getByText('1 sur 2')).toBeInTheDocument()
+    expect(trial.getByText('Sans compte. Rien n’est enregistré.')).toBeInTheDocument()
     await userEvent.click(trial.getByRole('button', { name: 'Vérifier' }))
 
     expect(await trial.findByText('Juste !')).toBeInTheDocument()
@@ -158,20 +161,27 @@ describe('LandingPage (ADR 0058)', () => {
     expect(figures.getByText('exercices de code')).toBeInTheDocument()
   })
 
-  it('tells who it is for, how it works and what there is to learn, under a single main title', async () => {
+  it('tells the three doors, how it works and what there is to learn, under a single main title', async () => {
     stubApi(API)
     renderAt('/')
 
     expect(
-      await screen.findByRole('heading', {
-        level: 1,
-        name: 'Prêt pour ton entretien technique, dix minutes par jour.',
-      }),
+      await screen.findByRole('heading', { level: 1, name: 'Prêt pour ton entretien technique.' }),
     ).toBeInTheDocument()
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
     expect(
-      within(screen.getByRole('region', { name: 'Pour qui' })).getAllByRole('listitem'),
-    ).toHaveLength(3)
+      within(screen.getByRole('list', { name: 'Les trois portes' }))
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Apprendre', 'S’entraîner', 'Jouer'])
+    const doors = within(screen.getByRole('region', { name: 'Trois façons de te préparer' }))
+    expect(doors.getAllByRole('heading', { level: 3 }).map((title) => title.textContent)).toEqual([
+      'Apprendre',
+      'S’entraîner',
+      'Jouer',
+    ])
+    expect(doors.getByRole('link', { name: 'Voir les sujets' })).toHaveAttribute('href', '/learn')
+    expect(doors.getByRole('link', { name: 'Voir les jeux' })).toHaveAttribute('href', '/play')
     const steps = within(screen.getByRole('region', { name: 'Comment ça marche' }))
     expect(
       steps.getByRole('heading', { name: '3. La carte revient au bon moment' }),
@@ -180,5 +190,26 @@ describe('LandingPage (ADR 0058)', () => {
     expect(subjects.getByRole('link', { name: /^Java/ })).toHaveAttribute('href', '/subjects/java')
     // Un sujet en préparation est annoncé, sans lien.
     expect(subjects.getByRole('button', { name: /Rust/ })).toBeInTheDocument()
+  })
+
+  it('announces only what exists: no price, and no game without an account', async () => {
+    stubApi(API)
+    renderAt('/')
+
+    await screen.findByRole('heading', { level: 1 })
+    const page = screen.getByRole('main')
+    expect(page).not.toHaveTextContent(/€|par mois|abonnement|amis/i)
+    // « Sans compte » ne se dit que de l'essai, qui l'est vraiment (ADR 0050).
+    const doors = screen.getByRole('region', { name: 'Trois façons de te préparer' })
+    expect(doors).not.toHaveTextContent(/sans compte/i)
+  })
+
+  it('creates an account from the hero, back to the home page that leads to the first sign-in', async () => {
+    stubApi(API)
+    const session = fakeSession()
+    renderAt('/', session)
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Créer mon compte gratuit' }))
+    expect(session.login).toHaveBeenCalledWith('/')
   })
 })
