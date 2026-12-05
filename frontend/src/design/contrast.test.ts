@@ -137,6 +137,16 @@ const PAIRS: [string, string, number][] = [
       GRAPHIC,
     ]),
   ),
+  // Les emblèmes des rangs (ADR 0083) : la division, écrite à l'encre sur l'écu, et l'étoile, qui passe sur son bas.
+  ...TIERS.flatMap((tier): [string, string, number][] => [
+    ['emblem-ink', tier.replace('tier', 'emblem'), TEXT],
+    ['emblem-ink', `${tier.replace('tier', 'emblem')}-shade`, GRAPHIC],
+  ]),
+  // L'emblème d'un rang encore caché, pendant le placement : son point d'interrogation est la paire ink-muted et
+  // surface-sunken, plus haut. La barre des points de ligue : ce qu'un duel vient de rapporter, sur sa piste.
+  ['success', 'surface-sunken', GRAPHIC],
+  // La promotion : le bouclier du rang protégé, sur son panneau.
+  ['sun', 'hero-press', GRAPHIC],
   ...['ink', 'muted', 'keyword', 'string', 'number', 'title', 'comment', 'error'].map(
     (role): [string, string, number] => [`code-${role}`, 'code', TEXT],
   ),

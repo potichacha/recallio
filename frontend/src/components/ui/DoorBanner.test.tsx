@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import { DoorBanner } from './DoorBanner'
 
@@ -47,5 +48,21 @@ describe('the banner of a door (ADR 0077)', () => {
     )
 
     expect(screen.getByText(/Des questions sans fin/)).toBeVisible()
+  })
+
+  it('leads back to its door when it heads a page of that door', () => {
+    render(
+      <MemoryRouter>
+        <DoorBanner
+          door="play"
+          eyebrow="Jouer · Classé"
+          title="Ton rang"
+          back={{ to: '/play', label: 'Retour à Jouer' }}
+        />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByRole('link', { name: 'Retour à Jouer' })).toHaveAttribute('href', '/play')
+    expect(screen.getByRole('heading', { level: 1, name: 'Ton rang' })).toBeVisible()
   })
 })
