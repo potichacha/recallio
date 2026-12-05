@@ -6,22 +6,28 @@ Application web (PWA) de révision des entretiens techniques par répétition es
 
 ## Ce que fait l'application
 
-- **Essayer sans compte** : cinq questions corrigées tout de suite, depuis l'accueil, avant de s'inscrire.
-- **Commencer par son but** : débuter, apprendre un autre langage ou préparer un entretien ; Recallio conduit au Tour ou
-  à la révision. Les pages Cours, Tour et Révisions s'ouvrent sur les sujets, par catégorie et avec leur logo ; ceux en
-  préparation y sont annoncés.
-- **Réviser** un catalogue de sujets (Java et Go publiés ; frameworks, cloud, données, cybersécurité et fondamentaux en brouillon ; Python, TypeScript, Kotlin, C#, C, C++ et Rust annoncés) en
-  cartes de neuf formats, planifiées par FSRS : un sujet par session, pour la durée choisie, reprise d'un geste depuis
-  l'accueil. Chaque question se corrige : on choisit sa réponse parmi des choix mélangés, on complète le code, ou les
-  tests jugent l'exercice. Les cartes pas encore converties (ADR 0051) se retournent, et l'on dit si l'on savait.
-- **Apprendre** un langage dans le Tour, page par page, le cours d'un côté et le code de l'autre, en exécutant chaque
-  exemple dans un bac à sable ; « Programmer de zéro » pour qui n'a jamais programmé.
-- **Se préparer** : la maîtrise notion par notion, l'indice de préparation, l'examen blanc chronométré.
-- **Garder l'habitude** : XP par sujet, série et gels de série, quêtes, succès, rappels par notification et
-  application installable, proposés à la fin d'une session.
-- **Jouer à plusieurs** : groupes, classement de la semaine, défis, mode live, et le classé par sujet (rangs, duels,
-  saisons).
+L'application se raconte en trois portes (ADR 0077) : apprendre, s'entraîner, jouer.
+
+- **Essayer sans compte** : une première question posée sur la page publique, puis cinq, corrigées tout de suite, avant
+  de s'inscrire.
+- **Commencer par son but** : débuter, apprendre un autre langage ou préparer un entretien ; Recallio conduit au Tour,
+  au test de niveau ou à la révision.
+- **Apprendre** : le chemin d'un sujet, leçon par leçon. Une leçon, ce sont quelques pages, le cours d'un côté et le
+  code de l'autre, un programme à exécuter dans un bac à sable, puis des questions pour la valider ; « Programmer de
+  zéro » pour qui n'a jamais programmé. Puis les **révisions du jour** : un catalogue de sujets (Java et Go publiés ;
+  C++, Python, Spring Boot, Quarkus et « Programmer de zéro » rédigés, en brouillon ; les autres annoncés) en cartes de
+  neuf formats, planifiées par FSRS, un sujet par session, pour la durée choisie. Chaque question se corrige : on
+  choisit sa réponse parmi des choix mélangés, on complète le code, ou les tests jugent l'exercice.
+- **S'entraîner** : la révision intensive, des questions sans fin sur plusieurs sujets, comme en entretien ; l'examen
+  blanc chronométré ; le carnet d'erreurs de la semaine ; la maîtrise notion par notion et l'indice de préparation.
+- **Jouer** : les parties à code, rejointes par six chiffres, même sans compte ; le défi du jour ; le classé par sujet
+  (rangs, points de ligue, duels, saisons, échelle) ; les groupes, leur classement de la semaine, leurs défis et leur
+  mode live.
+- **Garder l'habitude** : XP par sujet, série et gels de série, quêtes, succès, amis (une série à deux, une quête à
+  deux, une ligue de la semaine), rappels par notification et application installable.
 - **Partager** : un profil public de compétences, privé par défaut, et des cartes de partage.
+- **« Plus »** : un droit ouvert par des codes d'accès, qui lève la limite quotidienne de la révision intensive ; ni
+  prix ni achat pour l'instant.
 
 ## Structure du dépôt
 

@@ -29,9 +29,10 @@ type TourProgress = {
 }
 
 /**
- * L'étape d'un sujet qui a un Tour : la page où l'on s'était arrêté, là où mène « Reprendre le Tour », sinon la
- * première notion à découvrir. Le chapitre est celui de cette page ; ses leçons faites sont ses notions validées dans
- * le Tour, ou connues au test de niveau (ADR 0068). Rien si le Tour est vide.
+ * L'étape d'un sujet qui a un Tour, la même que la leçon en cours du chemin : la page où l'on s'était arrêté si sa
+ * leçon reste à faire, sinon la première notion à découvrir. Une leçon qu'on vient de valider n'est donc plus la
+ * « prochaine ». Le chapitre est celui de cette page ; ses leçons faites sont ses notions validées dans le Tour, ou
+ * connues au test de niveau (ADR 0068). Rien si le Tour est vide.
  */
 export function tourLearnStep(
   subject: string,
@@ -44,8 +45,13 @@ export function tourLearnStep(
   const inTour = (notion: string) =>
     chapters.some((chapter) => chapter.notions.some((entry) => entry.slug === notion))
 
-  const lastPage = progress.lastPage && inTour(progress.lastPage.notion) ? progress.lastPage : null
-  const step = lastPage ?? firstStepToDiscover(outline, validated, known) ?? tourSteps(outline)[0]
+  const isDone = (notion: string) => validated.has(notion) || known.has(notion)
+
+  const opened = progress.lastPage && inTour(progress.lastPage.notion) ? progress.lastPage : null
+  const resumedAt = opened && !isDone(opened.notion) ? opened : null
+  // Tout est fait : on rouvre la dernière page lue, sinon la première du Tour.
+  const step =
+    resumedAt ?? firstStepToDiscover(outline, validated, known) ?? opened ?? tourSteps(outline)[0]
   const chapter = chapters.find((candidate) =>
     candidate.notions.some((entry) => entry.slug === step?.notion),
   )
@@ -53,12 +59,11 @@ export function tourLearnStep(
   return {
     to: tourPath(subject, step),
     chapter: chapter.title,
-    done: chapter.notions.filter((entry) => validated.has(entry.slug) || known.has(entry.slug))
-      .length,
+    done: chapter.notions.filter((entry) => isDone(entry.slug)).length,
     total: chapter.notions.length,
     unit: 'lesson',
     next: chapter.notions.find((entry) => entry.slug === step.notion)?.title,
-    started: lastPage !== null || validated.size > 0,
+    started: opened !== null || validated.size > 0,
   }
 }
 

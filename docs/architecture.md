@@ -1,6 +1,7 @@
 # Architecture de Recallio
 
-> Document vivant, mis à jour à chaque étape. État : **phase 1, étape 2** (authentification OIDC et profil).
+> Document vivant, mis à jour à chaque étape. État : **refonte « trois portes » terminée** (ADR 0077), avant la mise
+> en service.
 > Les décisions qui expliquent ces choix sont dans [docs/adr/](adr/).
 
 ## 1. Vue conteneurs (C4, niveau 2)
@@ -30,7 +31,7 @@ flowchart LR
 
 | Conteneur | Rôle | Technologies |
 |---|---|---|
-| Frontend | Interface de révision, installable sur mobile. Appelle l'API via un client **généré** depuis la spec OpenAPI. Son design system « Coach » (ADR 0049) ne passe que par des tokens, clairs et sombres. | React 19, Vite, TanStack Query, React Router, Tailwind, vite-plugin-pwa, CodeMirror 6 (exercices de code), Phosphor (icônes), Lexend et JetBrains Mono (servies par l'application) |
+| Frontend | Interface de révision, installable sur mobile. Appelle l'API via un client **généré** depuis la spec OpenAPI. Ses écrans sont rangés sous trois portes (ADR 0077, section 3). Son design system « Rico » (ADR 0058, qui révise l'ADR 0049) ne passe que par des tokens, clairs et sombres. | React 19, Vite, TanStack Query, React Router, Tailwind 4, vite-plugin-pwa, CodeMirror 6 (exercices de code), Phosphor (icônes), Nunito et JetBrains Mono (servies par l'application) |
 | Backend | Règles métier, API REST versionnée, validation des JWT. | Quarkus REST, Hibernate ORM, Hibernate Validator, SmallRye Health et OpenAPI |
 | PostgreSQL | Données métier et progression. Le schéma est versionné par des migrations Flyway, jamais généré. | PostgreSQL 18 |
 | Fournisseur OIDC | Authentification. Le backend ne connaît que le standard OIDC, pas le fournisseur. | Keycloak (local, Dev Services, et hébergé en production : ADR 0069) |
@@ -80,9 +81,9 @@ flowchart TB
 | Pas de cycle entre modules | Évite le « plat de spaghettis » en grandissant. |
 | `platform` est utilisable par tous | Évite de dupliquer le transverse dans chaque module. |
 
-**Modules prévus** : `content`, `review`, `user` et `gamification` (phase 1), `group` (phase 2),
+**Modules en place** : `content`, `review`, `user` et `gamification` (phase 1), `group` (phase 2),
 `live` (phase 3), `feedback`, `ranked` et `notification` (phase 3 ter), `entitlement` et `friend` (refonte « trois
-portes »), `organization` (phase 4).
+portes »). **Prévu** : `organization` (phase 4).
 
 ### Module `content` (en place)
 
@@ -221,11 +222,10 @@ flowchart LR
 | `domain.funnel.FunnelReport`, `application.FunnelService`, `api.AdminFunnelResource` | `GET /api/v1/admin/funnel`, rôle admin : chaque étape des huit dernières semaines ISO (en UTC), et le taux de passage de l'une à la suivante. |
 | `domain.beta.BetaReport`, `application.BetaReportService`, `api.AdminBetaResource` | La page « Bêta » des admins (ADR 0076), `GET /api/v1/admin/beta`, rôle admin : sur trente jours, l'activité par jour, les sujets, les cartes les plus ratées et les plus signalées, le Tour et l'usage de chaque fonctionnalité. Le service ne lit aucune table : il rassemble les réponses des `UsageStatistics` de chaque module (`platform`), et nomme le contenu par `content.CardDirectory` et `content.SubjectDirectory`. |
 
-Le tableau de bord de la PWA (accueil, une fois connecté) assemble des lectures indépendantes :
-`/api/v1/subjects` (content, pour les titres et les Tours), `/api/v1/me/review-stats`, `/api/v1/me/interviews` et
-`/api/v1/me/daily-challenges` (review), `/api/v1/me/progress`,
-`/api/v1/me/progress/activity` et `/api/v1/me/quests` (gamification). Aucun
-module « tableau de bord » côté serveur : chaque module expose ce qu'il sait.
+L'accueil de la PWA, une fois connecté, et « Ta progression » (`/progress`) assemblent des lectures indépendantes :
+`/api/v1/subjects` et le Tour du sujet en cours (content), `/api/v1/me/review-stats`, la progression dans le Tour et
+`/api/v1/me/interviews` (review), `/api/v1/me/progress`, `/api/v1/me/progress/activity` et `/api/v1/me/quests`
+(gamification). Aucun module « tableau de bord » côté serveur : chaque module expose ce qu'il sait.
 
 ### Module `group` (en place)
 
@@ -390,7 +390,80 @@ sans qu'un autre module les lise :
 | `platform.domain.PersonalData` | `user.application.AccountService` | Exporter et effacer les données d'un compte (ADR 0056). |
 | `platform.domain.UsageStatistics` | `gamification.application.BetaReportService` | Compter l'usage, en agrégé, pour la page « Bêta » des admins (ADR 0076) : des comptes par fonctionnalité, par jour, par sujet et par carte. Une question sans objet pour un module garde sa réponse vide. |
 
-## 3. Flux de développement et de livraison
+Dix modules implémentent les deux (`<Module>PersonalData`, `<Module>UsageStatistics`) : tous sauf `content`, qui ne
+garde rien d'un compte. Un module qui arrive avec des données personnelles les ajoute, comme `entitlement` et `friend`
+l'ont fait.
+
+### Le schéma
+
+Une seule base, un seul historique Flyway (`backend/src/main/resources/db/migration/`), de `V1` à `V40`. Chaque module
+ne lit que ses tables, sans clé étrangère vers celles d'un autre. Les migrations de la refonte « trois portes » :
+
+| Migration | Module | Ce qu'elle apporte |
+|---|---|---|
+| `V35__drill_activity` | `review` | Le compteur du jour de la révision intensive (ADR 0078). |
+| `V36__plus_and_access_codes` | `entitlement`, `review` | `plus_entitlement`, `access_code_batch`, `access_code`, `access_code_redemption`, `access_code_attempt` ; les corrections récentes dans `drill_activity`, pour l'idempotence (ADR 0079). |
+| `V37__code_games` | `live` | Un résultat de partie sans groupe, avec tous ses sujets (`subject_slugs`, ADR 0080). |
+| `V38__friends` | `friend` | `friendship`, `friendship_member`, `friend_invitation`, `friend_invitation_attempt`, `duo_quest`, `duo_quest_member` (ADR 0081). |
+| `V39__live_guests` | `live` | La marque `guest` sur la ligne d'un joueur sans compte (ADR 0082). |
+| `V40__league_points` | `ranked` | L'échelon, les points de ligue, la protection et le meilleur rang dans `ranked_standing`, l'index de l'échelle, la variation gardée dans `duel_player` (ADR 0083). |
+
+Toutes ajoutent sans rien retirer : le code d'avant continue de tourner sur le schéma d'après (CLAUDE.md, section 7).
+
+## 3. Vue composants du frontend (C4, niveau 3)
+
+Une PWA React, sans rendu côté serveur. Elle se raconte en **trois portes** (ADR 0077) : Apprendre, S'entraîner,
+Jouer. La navigation a quatre destinations, l'accueil et les trois portes, dans une barre flottante en bas d'un
+téléphone et un menu latéral sur un ordinateur ; le profil s'ouvre par l'avatar. Chaque écran est rangé sous sa porte
+par son adresse (`components/destinations.ts`), sans que les adresses d'avant la refonte aient changé : le plan du
+site les recopie (ADR 0065).
+
+```mermaid
+flowchart TB
+    home["Accueil /<br/>la leçon à continuer, les révisions du jour,<br/>les deux autres portes ; /progress"]
+    subgraph learn ["Apprendre"]
+        path["/learn : le chemin d'un sujet<br/>(unités, leçons)"]
+        lesson["/subjects/:s/tour/:notion<br/>la leçon : pages, puis ?step=questions"]
+        course["/subjects…, /themes/… : le cours, le catalogue"]
+        review["/review : les révisions du jour,<br/>la session (FSRS)"]
+    end
+    subgraph practice ["S'entraîner"]
+        drill["/practice/drill<br/>la révision intensive"]
+        exam["/subjects/:s/exam, /mistakes, /practice/:notion"]
+    end
+    subgraph play ["Jouer"]
+        code["/play/new, /play/join, /live/:id<br/>les parties à code, invités compris"]
+        others["/daily/:s, /ranked…, /groups…"]
+    end
+    home --> path & review
+    home --> practice
+    home --> play
+    path --> lesson
+```
+
+| Porte | Adresses | Dossiers de `frontend/src/` |
+|---|---|---|
+| Accueil | `/` (la page publique pour un visiteur), `/progress` | `pages/HomePage`, `pages/LandingPage`, `dashboard/` |
+| Apprendre | `/learn` (le chemin, ou les sujets : `?view=catalog`), `/tours`, `/subjects/…` (un sujet, son cours, son Tour, son test de niveau), `/themes/…`, `/review` | `subjects/`, `learn/` (le chemin), `tour/` (la leçon : ses pages, ses questions, sa fin), `review/`, `level/`, `pages/` |
+| S'entraîner | `/practice`, `/practice/drill`, `/subjects/:s/practice/:notion`, `/exam`, `/mistakes`, et `/plus` | `practice/`, `exam/`, `plus/` |
+| Jouer | `/play`, `/play/new`, `/play/join`, `/live/:id`, `/daily/:s`, `/ranked`, `/ranked/duels/:id`, `/ranked/:s/ladder`, `/groups…`, `/challenges/:id`, `/join/:token` | `play/`, `live/`, `daily/`, `ranked/`, `groups/`, `challenges/` |
+| Hors des portes | `/profile…`, `/friends`, `/friends/invite`, `/welcome`, `/u/:adresse`, `/try/:s`, `/admin/…`, les pages légales | `pages/`, `friends/`, `admin/`, `legal/` |
+
+| Élément | Rôle |
+|---|---|
+| `routes.tsx` | Toutes les routes. Seuls la mise en page et l'accueil sont dans le JavaScript de l'ouverture ; chaque autre page se charge à sa première visite (`npm run size` borne l'ouverture à 200 Ko compressés). Les pages d'un compte sont sous `RequireAuth` ; un visiteur ouvre le catalogue, le Tour, l'essai, la page d'un défi du jour, un profil public, un lien d'invitation d'ami, et rejoint une partie à code (ADR 0082). |
+| `api/` | Un fichier par ressource : des hooks TanStack Query sur le client généré depuis `openapi.yaml` (`schema.d.ts`, jamais versionné ni écrit à la main). `queryClient.ts` ne redemande pas ce que le serveur refuse (403, 404). `guestSeat.ts` garde le jeton d'un invité dans `sessionStorage`, le temps d'une partie. |
+| `auth/` | La session OIDC (Authorization Code + PKCE, jetons en `sessionStorage`), `RequireAuth`, et `RequireFollowedSubjects`, qui envoie au premier login (`/welcome`) qui ne suit encore aucun sujet. |
+| `components/ui/` | Les recettes des maquettes : `button()`, `card()`, `chip()`, `segment()`, les titres, `PageHeader`, `DoorBanner`, `SegmentedProgress`, et la couleur de chaque porte (`doors.ts`). |
+| `components/` | La mise en page (`Layout`), Rico et ses poses, les états (`states/` : `LoadingState`, `ErrorState`, `EmptyState`, `NotFoundState`, le bandeau hors ligne), l'éditeur de code, le verdict d'une question. |
+| `design/` | Les tests qui gardent les règles du design system : tokens seulement, contrastes calculés dans les deux thèmes, états et animations par leurs recettes (ADR 0049, 0058). |
+| `theme/`, `pwa/`, `monitoring/` | Le thème clair ou sombre, l'invitation à installer la PWA, l'envoi des erreurs à Sentry (ADR 0070). |
+
+Ce que les portes ne changent pas : la répétition espacée ne voit que la session de révision (`POST /api/v1/reviews`).
+Une leçon, la révision intensive, l'entraînement d'une notion et une partie passent par des routes qui n'écrivent ni
+dans le journal, ni dans FSRS.
+
+## 4. Flux de développement et de livraison
 
 ```mermaid
 flowchart LR
@@ -409,15 +482,17 @@ flowchart LR
   `openapi.yaml`, et la CI échoue si le fichier committé n'est plus à jour.
 - **Qualité** : Error Prone et NullAway (ADR 0004), Spotless, ArchUnit côté backend ; ESLint,
   Prettier et le typage strict côté front.
-- **Parcours de bout en bout** : Playwright joue la connexion, une session de révision (aussi sur mobile) et le
-  streak contre la pile compose complète, avec une base neuve (`e2e/`, `infra/compose.e2e.yaml`).
+- **Parcours de bout en bout** : Playwright joue un parcours par fonctionnalité clé contre la pile compose complète,
+  avec une base neuve (`e2e/`, `infra/compose.e2e.yaml`) : du premier login à la partie à code (`three-doors.spec.ts`,
+  le critère de fin de la refonte), l'accessibilité de chaque route dans les deux thèmes, la vitesse des pages
+  publiques. Les principaux sont décrits dans `e2e/README.md`.
 - **Sécurité de la chaîne** : `main` est protégée (PR obligatoire, 3 contrôles requis), Dependabot
   suit les dépendances, les actions tierces sont fixées par SHA, et les images sont scannées.
 - **Livraison** (ADR 0069) : sur `main`, une fois tous les jobs verts, le job `publish` construit les sept images
   (backend, front, runner, les quatre bacs à sable) et les publie sur GHCR, `ghcr.io/<propriétaire>/recallio-<image>`,
   aux tags `sha-<commit>` (immuable, celui que le serveur épingle) et `main`.
 
-## 4. Configuration par environnement
+## 5. Configuration par environnement
 
 | Élément | Dev et tests | Production |
 |---|---|---|
@@ -437,7 +512,7 @@ flowchart LR
 
 Les secrets passent uniquement par des variables d'environnement, jamais par le dépôt.
 
-## 5. Déploiement (ADR 0069, 0071, 0072, 0073)
+## 6. Déploiement (ADR 0069, 0071, 0072, 0073)
 
 Deux VPS OVHcloud, en Docker Compose, reliés par WireGuard. Les serveurs ne construisent rien : ils tirent de GHCR les
 images publiées par la CI, au tag `sha-…` qu'ils épinglent. La procédure, du serveur nu à la mise à jour, est dans
