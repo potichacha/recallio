@@ -1,20 +1,6 @@
-import { signIn, USERS } from './support/auth'
-import { expect, test, type Page } from './support/test'
-
-/** Coche le sujet s'il ne l'est pas déjà : les réglages de la dernière séance sont retenus sur l'appareil. */
-async function chooseSubject(page: Page, title: string) {
-  const chip = page.getByRole('button', { name: title, exact: true })
-  if ((await chip.getAttribute('aria-pressed')) !== 'true') await chip.click()
-  await expect(chip).toHaveAttribute('aria-pressed', 'true')
-}
-
-/** Répond à la question affichée sans chercher la bonne réponse, et attend son verdict. */
-async function answerBlindly(page: Page) {
-  const question = page.locator('main article')
-  await question.getByRole('radio').or(question.getByRole('checkbox')).first().check()
-  await question.getByRole('button', { name: 'Valider' }).click()
-  await expect(question.getByRole('status')).toHaveText(/Bien joué !|Pas tout à fait/)
-}
+import { newAccount, signIn, signUp, USERS } from './support/auth'
+import { answerDrillQuestion, chooseDrillSubject } from './support/drill'
+import { expect, test } from './support/test'
 
 /**
  * La révision intensive (ADR 0077, 0078). Chaque passage fait corriger trois réponses : un compte sans Plus en a vingt
@@ -30,8 +16,8 @@ test.describe('La révision intensive (ADR 0078)', () => {
     // Les réglages : les sujets, le poste visé, « formuler d'abord », et ce qu'il reste aujourd'hui sans Plus.
     await expect(page).toHaveURL(/\/practice\/drill$/)
     await expect(page.getByRole('heading', { level: 1, name: 'Révision intensive' })).toBeVisible()
-    await chooseSubject(page, 'Go')
-    await chooseSubject(page, 'Java')
+    await chooseDrillSubject(page, 'Go')
+    await chooseDrillSubject(page, 'Java')
     await page.getByRole('button', { name: 'Junior' }).click()
     const formulateFirst = page.getByRole('switch', { name: 'Formuler d’abord' })
     if ((await formulateFirst.getAttribute('aria-checked')) !== 'true') await formulateFirst.click()
@@ -53,7 +39,7 @@ test.describe('La révision intensive (ADR 0078)', () => {
     await question.getByRole('button', { name: 'Montrer les choix' }).click()
 
     // Les choix apparaissent, le serveur corrige, et la formulation reste à côté de la bonne réponse.
-    await answerBlindly(page)
+    await answerDrillQuestion(page)
     await expect(question.getByText('Ta formulation')).toBeVisible()
     await expect(question.getByText('Ma formulation reste ici.')).toBeVisible()
     await expect(question.getByText(/^(La bonne réponse|Les bonnes réponses)$/)).toBeVisible()
@@ -63,7 +49,7 @@ test.describe('La révision intensive (ADR 0078)', () => {
     await question.getByRole('button', { name: 'Question suivante' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Question 2' })).toBeVisible()
     await question.getByRole('button', { name: 'Montrer les choix' }).click()
-    await answerBlindly(page)
+    await answerDrillQuestion(page)
     await page.getByRole('button', { name: 'Terminer et voir le bilan' }).click()
 
     // Le bilan : le score, chaque notion, et ce que l'entraînement ne change pas.
@@ -84,7 +70,7 @@ test.describe('La révision intensive (ADR 0078)', () => {
     await page.getByRole('button', { name: 'Rejouer' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Question 1' })).toBeVisible()
     await question.getByRole('button', { name: 'Montrer les choix' }).click()
-    await answerBlindly(page)
+    await answerDrillQuestion(page)
     await page.getByRole('button', { name: 'Terminer et voir le bilan' }).click()
     await page.getByRole('link', { name: 'Finir' }).click()
     await expect(page).toHaveURL(/\/practice$/)
@@ -99,5 +85,51 @@ test.describe('La révision intensive (ADR 0078)', () => {
       'aria-pressed',
       'true',
     )
+  })
+
+  // Le mur du jour (ADR 0079) : ce que « Plus » lève. Un compte créé pour l'occasion, pour que ses vingt réponses ne
+  // prennent rien à celles des autres parcours.
+  test('stops a new account at its twenty free answers of the day, and leads it to Plus', async ({
+    page,
+  }) => {
+    // Une inscription, puis vingt réponses corrigées une à une : plus long qu'un parcours ordinaire.
+    test.setTimeout(90_000)
+    const freeAnswers = 20
+    await signUp(page, newAccount('Louis', 'Faure'), '/practice/drill')
+    await chooseDrillSubject(page, 'Go')
+    const formulateFirst = page.getByRole('switch', { name: 'Formuler d’abord' })
+    if ((await formulateFirst.getAttribute('aria-checked')) === 'true') await formulateFirst.click()
+    await expect(
+      page.getByText(`${freeAnswers} questions gratuites restantes aujourd’hui.`),
+    ).toBeVisible()
+    await page.getByRole('button', { name: 'Lancer' }).click()
+
+    for (let answered = 1; answered <= freeAnswers; answered++) {
+      await expect(
+        page.getByRole('heading', { level: 1, name: `Question ${answered}` }),
+      ).toBeVisible()
+      await answerDrillQuestion(page)
+      if (answered < freeAnswers) {
+        await page.getByRole('button', { name: 'Question suivante' }).click()
+      }
+    }
+
+    // La vingtième réponse corrigée, le bilan montre le mur à la place de « Rejouer ».
+    await page.getByRole('button', { name: 'Terminer et voir le bilan' }).click()
+    const wall = page
+      .getByRole('status')
+      .filter({ hasText: `Tu as fait tes ${freeAnswers} questions gratuites d’aujourd’hui.` })
+    await expect(wall).toContainText('Ça repart demain')
+    await expect(page.getByRole('button', { name: 'Rejouer' })).toHaveCount(0)
+
+    // Le mur mène à « Plus », qui n'annonce ni prix ni achat : un code, et le retour à la révision intensive.
+    await wall.getByRole('link', { name: 'Illimité avec Plus' }).click()
+    await expect(page).toHaveURL(/\/plus$/)
+    await expect(page.getByRole('link', { name: 'J’ai un code' })).toBeVisible()
+
+    // Les réglages d'une nouvelle séance le disent d'emblée : rien ne se lance avant demain.
+    await page.goto('/practice/drill')
+    await expect(wall).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Lancer' })).toHaveCount(0)
   })
 })

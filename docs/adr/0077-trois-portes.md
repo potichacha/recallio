@@ -297,3 +297,28 @@ légal, ni dépendance : le front, ses parcours et `docs/accessibilite.md`.
 - **Laissé tel quel** : les tableaux de la politique de confidentialité défilent de côté sur un téléphone, comme
   l'ADR 0074 l'a voulu ; le graphe des « jours qui viennent » attend toujours sa route ; les écrans du classé sont
   réécrits par l'étape 14.
+
+## Note du 2026-12-05 : la clôture (étape 13)
+
+La refonte est livrée : les étapes 1 à 12 et 14 dans les PR #170 à #201, l'étape 13 avec cette note. Le bilan est dans
+`docs/retro/trois-portes.md`.
+
+- **Le critère de fin est un parcours** : `e2e/tests/three-doors.spec.ts` crée un compte, choisit le but « J'apprends
+  un autre langage », suit la première leçon de Go jusqu'à « Leçon terminée ! », fait ses révisions du jour, s'entraîne
+  sur Go et Java en révision intensive, puis joue une partie à code qu'un ami rejoint sans compte, jusqu'au classement.
+  Un second parcours joue le mur des vingt réponses gratuites, qui mène à « Plus ».
+- **Un défaut trouvé par ce parcours, corrigé** : la carte « Apprendre » de l'accueil reprenait la dernière page lue,
+  même une fois sa leçon validée, et annonçait donc comme « prochaine leçon » celle qu'on venait de finir. Elle suit
+  désormais la règle du chemin (note du 2026-12-01) : la page où l'on s'était arrêté si sa leçon reste à faire, sinon
+  la première à découvrir (`dashboard/learnStep.ts`).
+- **Un défaut trouvé, laissé** : les révisions du jour annoncent à qui apprend ses nouvelles cartes d'après son quota
+  (« 20 nouvelles »), alors que seules les notions validées dans le Tour lui en donnent (ADR 0059). Le nombre vient du
+  serveur : le corriger est une règle, donc une décision.
+- **La documentation suit** : `docs/architecture.md` (les trois portes côté front, le schéma jusqu'à `V40`),
+  `CLAUDE.md` (sections 2 et 6), `README.md`, la liste de la mise en service.
+- **Ce qui attend** est listé dans la rétrospective : le graphe des « jours qui viennent », « Garder mon score en
+  créant un compte », les notifications des amis, l'onglet « Mes amis » de l'échelle, le corrigé d'un duel, l'objectif
+  de la quête à deux, « Créer mon compte gratuit » qui ouvre la connexion, le premier login qui mène au sommaire du
+  Tour plutôt qu'au chemin, et ce qu'aucune machine n'a vérifié (un lecteur d'écran, un vrai téléphone, Safari, le
+  partage natif).
+- **Rien n'est mesuré**, comme au premier jour : la page « Bêta » dira si trois portes valent mieux que cinq onglets.

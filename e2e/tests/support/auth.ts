@@ -12,7 +12,7 @@ export const USERS = {
   erin: { username: 'erin', password: 'erin', displayName: 'Erin Morel' },
 } as const
 
-export type TestUser = (typeof USERS)[keyof typeof USERS]
+export type TestUser = { username: string; password: string; displayName: string }
 
 /**
  * Se connecte comme un vrai utilisateur : bouton « Se connecter », formulaire Keycloak, retour dans la PWA
@@ -27,6 +27,52 @@ export async function signIn(page: Page, user: TestUser, startPath = '/') {
   await page.locator('#kc-login').click()
 
   await expect(page.getByRole('link', { name: user.displayName })).toBeVisible()
+}
+
+/**
+ * Un compte qui n'existe pas encore : le royaume de test laisse s'inscrire, comme celui de production. Son nom
+ * d'utilisateur change à chaque appel, pour qu'un parcours rejoué sans nettoyer la pile retrouve un nouveau venu.
+ */
+export function newAccount(firstName: string, lastName: string): TestUser & { email: string } {
+  const username = `${firstName.toLowerCase()}-${Date.now()}`
+  return {
+    username,
+    password: `${username}-secret`,
+    displayName: `${firstName} ${lastName}`,
+    email: `${username}@example.com`,
+  }
+}
+
+/**
+ * Crée son compte depuis la page de connexion de Keycloak, déjà ouverte : « Créer un compte », le formulaire, puis le
+ * retour dans la PWA, connecté.
+ */
+export async function register(page: Page, account: ReturnType<typeof newAccount>) {
+  await page.getByRole('link', { name: 'Créer un compte' }).click()
+  const [firstName, lastName] = account.displayName.split(' ')
+  await page.locator('#username').fill(account.username)
+  await page.locator('#password').fill(account.password)
+  await page.locator('#password-confirm').fill(account.password)
+  await page.locator('#email').fill(account.email)
+  await page.locator('#firstName').fill(firstName)
+  await page.locator('#lastName').fill(lastName)
+  await page.locator('#kc-register-form input[type="submit"]').click()
+
+  await expect(page.getByRole('link', { name: account.displayName })).toBeVisible()
+}
+
+/**
+ * Arrive sur une page réservée aux comptes sans en avoir : « Se connecter », puis un compte tout neuf, et le retour sur
+ * la page demandée.
+ */
+export async function signUp(
+  page: Page,
+  account: ReturnType<typeof newAccount>,
+  startPath: string,
+) {
+  await page.goto(startPath)
+  await page.getByRole('button', { name: 'Se connecter' }).first().click()
+  await register(page, account)
 }
 
 /**
