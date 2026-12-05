@@ -3,6 +3,7 @@ package com.recallio.user.application;
 import com.recallio.user.PublicProfiles;
 import com.recallio.user.UserRef;
 import com.recallio.user.domain.AuthenticatedUser;
+import com.recallio.user.domain.DisplayName;
 import com.recallio.user.domain.HandleTakenException;
 import com.recallio.user.domain.InvalidProfileException;
 import com.recallio.user.domain.PublicHandle;
@@ -13,6 +14,9 @@ import com.recallio.user.domain.UserProfileRepository;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 import java.time.Clock;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -74,6 +78,21 @@ public class PublicProfileService implements PublicProfiles {
                 .filter(PublicProfileSettings::visible)
                 .flatMap(settings ->
                         users.findById(settings.userId()).map(profile -> publicUser(settings.handle(), profile)));
+    }
+
+    @Override
+    @Transactional(Transactional.TxType.SUPPORTS)
+    public Map<UUID, PublicIdentity> visibleAmong(Collection<UUID> userIds) {
+        Map<UUID, PublicHandle> handles = repository.findVisibleHandles(userIds);
+        Map<UUID, DisplayName> names = users.findDisplayNames(handles.keySet());
+        Map<UUID, PublicIdentity> identities = new HashMap<>();
+        handles.forEach((userId, handle) -> {
+            DisplayName name = names.get(userId);
+            if (name != null) {
+                identities.put(userId, new PublicIdentity(handle.value(), name.value()));
+            }
+        });
+        return identities;
     }
 
     private static PublicUser publicUser(PublicHandle handle, UserProfile profile) {

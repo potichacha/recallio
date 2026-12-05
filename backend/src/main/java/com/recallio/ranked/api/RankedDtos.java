@@ -5,6 +5,9 @@ import com.recallio.content.CardDirectory.CardSnapshot;
 import com.recallio.content.CardType;
 import com.recallio.ranked.application.DuelService.Answered;
 import com.recallio.ranked.application.DuelService.Turn;
+import com.recallio.ranked.application.LadderService.Ladder;
+import com.recallio.ranked.application.LadderService.Mine;
+import com.recallio.ranked.application.LadderService.Row;
 import com.recallio.ranked.application.RankedViews.DuelView;
 import com.recallio.ranked.application.RankedViews.Overview;
 import com.recallio.ranked.application.RankedViews.Result;
@@ -13,11 +16,16 @@ import com.recallio.ranked.domain.Duel.DuelPlayer;
 import com.recallio.ranked.domain.Duel.Mode;
 import com.recallio.ranked.domain.Duel.Status;
 import com.recallio.ranked.domain.DuelGrading.BlankResult;
+import com.recallio.ranked.domain.League;
+import com.recallio.ranked.domain.LeagueChange;
+import com.recallio.ranked.domain.LeagueChange.Movement;
+import com.recallio.ranked.domain.LeagueChange.Position;
 import com.recallio.ranked.domain.Rank;
 import com.recallio.ranked.domain.Rank.Tier;
 import com.recallio.ranked.domain.RankedRepositories.Badge;
 import com.recallio.ranked.domain.Standing;
 import com.recallio.ranked.domain.glicko.Glicko2.Game;
+import com.recallio.user.PublicProfiles.PublicIdentity;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -26,7 +34,7 @@ import java.util.UUID;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.jspecify.annotations.Nullable;
 
-/** Les DTO du classé (ADR 0046) : des rangs, jamais de cote. */
+/** Les DTO du classé (ADR 0046, 0083) : des rangs et des points de ligue, jamais de cote. */
 final class RankedDtos {
 
     private RankedDtos() {}
@@ -52,6 +60,26 @@ final class RankedDtos {
         }
     }
 
+    /** Ce qu'un duel change au rang : le miroir de {@link Movement}, nommé pour l'API. */
+    @Schema(name = "LeagueMovement")
+    enum LeagueMovement {
+        PLACEMENT,
+        PLACED,
+        NONE,
+        PROMOTION,
+        DEMOTION;
+
+        static LeagueMovement of(Movement movement) {
+            return switch (movement) {
+                case PLACEMENT -> PLACEMENT;
+                case PLACED -> PLACED;
+                case NONE -> NONE;
+                case PROMOTION -> PROMOTION;
+                case DEMOTION -> DEMOTION;
+            };
+        }
+    }
+
     @Schema(name = "RankedOverview")
     record OverviewDto(
             @Schema(description = "La saison en cours, par exemple 2026-T4")
@@ -70,7 +98,8 @@ final class RankedDtos {
                     overview.season().id(),
                     overview.season().endsOn(),
                     overview.standings().stream()
-                            .map(standing -> SubjectRankDto.from(standing, titles))
+                            .map(standing -> SubjectRankDto.from(
+                                    standing, titles, overview.liveWaiting().getOrDefault(standing.subjectSlug(), 0)))
                             .toList(),
                     overview.badges().stream()
                             .map(badge -> BadgeDto.from(badge, titles))
@@ -95,11 +124,34 @@ final class RankedDtos {
             @Schema(description = "Absent pendant le placement") @Nullable
             RankDto rank,
 
+            @Schema(
+                    description = "Les points de ligue dans ce rang : de 0 à 99, sans plafond en Maître ; absents"
+                            + " pendant le placement")
+            @Nullable
+            Integer points,
+
+            @Schema(description = "Les points qui manquent pour monter ; absents pendant le placement et en Maître")
+            @Nullable
+            Integer pointsToPromotion,
+
+            @Schema(description = "Le rang du dessus ; absent pendant le placement et en Maître") @Nullable
+            RankDto nextRank,
+
+            @Schema(description = "Les duels à venir pendant lesquels une défaite ne fait pas redescendre")
+            int shieldDuels,
+
+            @Schema(description = "Le meilleur rang de la saison ; absent pendant le placement") @Nullable
+            RankDto peakRank,
+
+            @Schema(description = "Les autres joueurs qui attendent un duel en direct dans ce sujet")
+            int liveWaiting,
+
             int wins,
             int losses,
             int draws) {
 
-        static SubjectRankDto from(Standing standing, Map<String, String> titles) {
+        static SubjectRankDto from(Standing standing, Map<String, String> titles, int liveWaiting) {
+            League league = standing.league();
             return new SubjectRankDto(
                     standing.subjectSlug(),
                     titles.getOrDefault(standing.subjectSlug(), standing.subjectSlug()),
@@ -107,6 +159,12 @@ final class RankedDtos {
                     standing.seasonDuels(),
                     Standing.PLACEMENT_DUELS,
                     RankDto.from(standing.rank().orElse(null)),
+                    league == null ? null : league.points(),
+                    league == null ? null : league.pointsToPromotion().orElse(null),
+                    league == null ? null : RankDto.from(league.nextRank().orElse(null)),
+                    league == null ? 0 : league.shieldDuels(),
+                    RankDto.from(standing.peakRank()),
+                    liveWaiting,
                     standing.wins(),
                     standing.losses(),
                     standing.draws());
@@ -188,6 +246,54 @@ final class RankedDtos {
         }
     }
 
+    @Schema(
+            name = "DuelLeagueChange",
+            description = "Ce que le duel a changé aux points de ligue du joueur, tel qu'il a été réglé")
+    record LeagueChangeDto(
+            LeagueMovement movement,
+
+            @Schema(description = "Absents pendant le placement, et au duel qui le termine") @Nullable
+            Integer pointsBefore,
+
+            @Schema(description = "Absents tant que le placement dure") @Nullable
+            Integer pointsAfter,
+
+            @Schema(
+                    description = "La variation sur l'échelle : le gain d'une victoire, même quand elle fait monter ;"
+                            + " −25 pour une rétrogradation ; 0 pendant le placement")
+            int pointsDelta,
+
+            @Schema(description = "Les points qui manquent pour monter, après ce duel ; absents en Maître") @Nullable
+            Integer pointsToPromotion,
+
+            @Schema(description = "Le rang du dessus, après ce duel ; absent en Maître") @Nullable
+            RankDto nextRank,
+
+            @Schema(description = "Les duels encore protégés après celui-ci : 3 juste après une promotion")
+            int shieldDuels,
+
+            @Schema(description = "Vrai si ce duel a porté le joueur à son meilleur rang de la saison")
+            boolean seasonBest) {
+
+        static @Nullable LeagueChangeDto from(@Nullable LeagueChange change) {
+            if (change == null) {
+                return null;
+            }
+            Position before = change.before();
+            Position after = change.after();
+            League reached = after == null ? null : after.league();
+            return new LeagueChangeDto(
+                    LeagueMovement.of(change.movement()),
+                    before == null ? null : before.points(),
+                    after == null ? null : after.points(),
+                    change.delta(),
+                    reached == null ? null : reached.pointsToPromotion().orElse(null),
+                    reached == null ? null : RankDto.from(reached.nextRank().orElse(null)),
+                    after == null ? 0 : after.shieldDuels(),
+                    change.seasonBest());
+        }
+    }
+
     @Schema(name = "DuelResult")
     record DuelResultDto(
             Outcome outcome,
@@ -202,8 +308,15 @@ final class RankedDtos {
             @Nullable RankDto rankBefore,
             @Nullable RankDto rankAfter,
 
-            @Schema(description = "Vrai si le joueur est monté d'un rang")
-            boolean promoted) {
+            @Schema(description = "Vrai si le joueur est monté d'un rang, pas seulement d'une division")
+            boolean promoted,
+
+            @Schema(description = "Ses points de ligue ; absents pour un duel réglé avant les points de ligue")
+            @Nullable
+            LeagueChangeDto league,
+
+            @Schema(description = "Le rang de l'adversaire avant le duel ; absent s'il était en placement") @Nullable
+            RankDto opponentRank) {
 
         static DuelResultDto from(Result result) {
             return new DuelResultDto(
@@ -215,7 +328,9 @@ final class RankedDtos {
                     result.placing(),
                     RankDto.from(result.before()),
                     RankDto.from(result.after()),
-                    result.promoted());
+                    result.promoted(),
+                    LeagueChangeDto.from(result.league()),
+                    RankDto.from(result.opponentRank()));
         }
     }
 
@@ -322,10 +437,33 @@ final class RankedDtos {
             @Schema(description = "Absent tant que le duel n'est pas réglé") @Nullable
             Outcome outcome,
 
-            boolean myTurnDone) {
+            boolean myTurnDone,
+
+            @Schema(description = "Le rang de l'adversaire avant le duel ; absent s'il était en placement") @Nullable
+            RankDto opponentRank,
+
+            @Schema(description = "Absent tant que le duel n'est pas réglé") @Nullable
+            Integer myCorrect,
+
+            @Schema(description = "Absent tant que le duel n'est pas réglé") @Nullable
+            Integer opponentCorrect,
+
+            @Schema(
+                    description = "La variation des points de ligue ; absente tant que le duel n'est pas réglé,"
+                            + " pendant le placement, et pour un duel d'avant les points de ligue")
+            @Nullable
+            Integer pointsDelta,
+
+            @Schema(
+                    description =
+                            "Absent tant que le duel n'est pas réglé, et pour un duel d'avant les points de ligue")
+            @Nullable
+            LeagueMovement movement) {
 
         static DuelSummaryDto from(DuelView view) {
             Result result = view.result();
+            LeagueChange league = result == null ? null : result.league();
+            boolean ranked = league != null && league.before() != null;
             return new DuelSummaryDto(
                     view.duel().id(),
                     view.duel().subjectSlug(),
@@ -334,7 +472,106 @@ final class RankedDtos {
                     view.duel().expiresAt(),
                     view.opponentName(),
                     result == null ? null : Outcome.of(result.score()),
-                    view.me().hasFinished());
+                    view.me().hasFinished(),
+                    result == null ? null : RankDto.from(result.opponentRank()),
+                    result == null ? null : result.mine().correct(),
+                    result == null ? null : result.theirs().correct(),
+                    league != null && ranked ? league.delta() : null,
+                    league == null ? null : LeagueMovement.of(league.movement()));
+        }
+    }
+
+    @Schema(name = "RankedLadder")
+    record LadderDto(
+            String subject,
+            String title,
+
+            @Schema(description = "La saison en cours, par exemple 2026-T4")
+            String season,
+
+            @Schema(description = "Le jour où elle se termine")
+            LocalDate seasonEndsOn,
+
+            int page,
+            int size,
+
+            @Schema(description = "Les joueurs classés du sujet cette saison ; ceux en placement n'en sont pas")
+            int players,
+
+            List<LadderRowDto> rows,
+
+            @Schema(
+                    description =
+                            "La place de l'utilisateur ; absente s'il est en placement ou n'a pas joué cette saison")
+            @Nullable
+            LadderMineDto mine,
+
+            @Schema(description = "Vrai si le profil de l'utilisateur est public : son nom figure alors sur sa ligne")
+            boolean publicProfile) {
+
+        static LadderDto from(Ladder ladder, Map<String, String> titles, int page, int size) {
+            Mine mine = ladder.mine();
+            return new LadderDto(
+                    ladder.subjectSlug(),
+                    titles.getOrDefault(ladder.subjectSlug(), ladder.subjectSlug()),
+                    ladder.season().id(),
+                    ladder.season().endsOn(),
+                    page,
+                    size,
+                    ladder.players(),
+                    ladder.rows().stream().map(LadderRowDto::from).toList(),
+                    mine == null ? null : LadderMineDto.from(mine),
+                    ladder.publicProfile());
+        }
+    }
+
+    @Schema(
+            name = "RankedLadderRow",
+            description = "Une ligne de l'échelle ; sans nom ni adresse si le profil du joueur est privé")
+    record LadderRowDto(
+            @Schema(description = "La place, à partir de 1") int position,
+
+            RankDto rank,
+            int points,
+
+            @Schema(description = "Le nom affiché, pour un profil public seulement") @Nullable
+            String displayName,
+
+            @Schema(description = "L'adresse du profil public (/u/<adresse>), pour un profil public seulement")
+            @Nullable
+            String handle,
+
+            @Schema(description = "Vrai pour la ligne de l'utilisateur lui-même")
+            boolean me) {
+
+        static LadderRowDto from(Row row) {
+            PublicIdentity identity = row.identity();
+            return new LadderRowDto(
+                    row.position(),
+                    new RankDto(row.league().rank().tier(), row.league().rank().division()),
+                    row.league().points(),
+                    identity == null ? null : identity.displayName(),
+                    identity == null ? null : identity.handle(),
+                    row.me());
+        }
+    }
+
+    @Schema(name = "RankedLadderMine")
+    record LadderMineDto(
+            int position,
+            RankDto rank,
+            int points,
+
+            @Schema(description = "La part des joueurs classés dont il fait partie, depuis le haut : de 1 à 100")
+            int topPercent) {
+
+        static LadderMineDto from(Mine mine) {
+            return new LadderMineDto(
+                    mine.position(),
+                    new RankDto(
+                            mine.league().rank().tier(), mine.league().rank().division()),
+                    mine.league().points(),
+                    mine.topPercent());
         }
     }
 

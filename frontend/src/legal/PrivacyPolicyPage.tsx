@@ -139,12 +139,12 @@ export function PrivacyPolicyPage() {
             ],
             [
               'Le classé',
-              'Pour les duels : ta cote, ton rang, tes insignes, tes duels et tes réponses. Ton adversaire voit ton nom affiché.',
+              'Pour les duels : ta cote, ton rang, tes points de ligue, tes insignes, tes duels, ce que chacun a changé à tes points, et tes réponses. Ton adversaire voit ton nom affiché et ton rang. Sur l’échelle d’un sujet, ta ligne montre ta place, ton rang et tes points, sans nom ni rien qui te désigne, sauf si ton profil est public.',
               'Tant que ton compte existe ; les duels joués restent ensuite, sans ton nom',
             ],
             [
               'Ton profil public',
-              'Seulement si tu l’actives : l’adresse que tu choisis. Elle montre à tous ton nom affiché, ta série, tes succès et, par sujet, ton niveau, ta maîtrise et tes réussites. Jamais ton identifiant, ton fuseau horaire, tes groupes ni ton historique carte par carte.',
+              'Seulement si tu l’actives : l’adresse que tu choisis. Elle montre à tous ton nom affiché, ta série, tes succès et, par sujet, ton niveau, ta maîtrise et tes réussites. Sur l’échelle du classé d’un sujet, ta ligne porte alors ton nom affiché et cette adresse, pour qui a un compte. Jamais ton identifiant, ton fuseau horaire, tes groupes ni ton historique carte par carte.',
               'Jusqu’à ce que tu le rendes privé ou que tu supprimes ton compte',
             ],
             [

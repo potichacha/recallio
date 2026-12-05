@@ -3,7 +3,9 @@ package com.recallio.ranked.application;
 import com.recallio.ranked.domain.Duel;
 import com.recallio.ranked.domain.Duel.DuelPlayer;
 import com.recallio.ranked.domain.Duel.Status;
+import com.recallio.ranked.domain.LeagueChange;
 import com.recallio.ranked.domain.RankedRepositories.DuelRepository;
+import com.recallio.ranked.domain.RankedRepositories.Settlement;
 import com.recallio.ranked.domain.RankedRepositories.StandingRepository;
 import com.recallio.ranked.domain.Season;
 import com.recallio.ranked.domain.Standing;
@@ -19,7 +21,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Le règlement des duels (ADR 0046) : le résultat, puis la cote et la place de chaque joueur. Il se fait dès que les deux
+ * Le règlement des duels (ADR 0046, 0083) : le résultat, puis la cote, le rang et les points de ligue de chaque joueur. Il se fait dès que les deux
  * joueurs ont fini, ou à la lecture d'un duel dont l'échéance est passée : aucune tâche planifiée.
  */
 @ApplicationScoped
@@ -64,15 +66,18 @@ public class DuelResolution {
         DuelPlayer second = duel.players().get(1);
         int questions = duel.cardIds().size();
         double firstScore = first.score(questions).against(second.score(questions));
-        Map<UUID, Double> after = new HashMap<>();
+        Map<UUID, Settlement> after = new HashMap<>();
         after.put(first.userId(), rate(first, second.ratingBefore(), firstScore, duel.subjectSlug(), now));
         after.put(second.userId(), rate(second, first.ratingBefore(), Game.WIN - firstScore, duel.subjectSlug(), now));
         duels.settle(duel.id(), Status.FINISHED, after, now);
         return reload(duel);
     }
 
-    /** La nouvelle cote du joueur, dans la saison en cours : une nouvelle saison garde d'abord l'insigne de l'ancienne. */
-    private double rate(DuelPlayer player, Rating opponent, double score, String subjectSlug, Instant now) {
+    /**
+     * La nouvelle cote du joueur et sa nouvelle place, dans la saison en cours : une nouvelle saison garde d'abord
+     * l'insigne de l'ancienne.
+     */
+    private Settlement rate(DuelPlayer player, Rating opponent, double score, String subjectSlug, Instant now) {
         Season season = Season.of(now);
         Standing stored = standings
                 .lock(player.userId(), subjectSlug)
@@ -83,8 +88,9 @@ public class DuelResolution {
         }
         Standing current = stored.inSeason(season);
         Rating rating = Glicko2.update(current.rating(), List.of(new Game(opponent, score)));
-        standings.save(current.after(rating, score), now);
-        return rating.rating();
+        Standing next = current.after(rating, score);
+        standings.save(next, now);
+        return new Settlement(rating.rating(), LeagueChange.between(current, next));
     }
 
     private Duel reload(Duel duel) {

@@ -4,7 +4,9 @@ import com.recallio.ranked.domain.RankedRepositories.LiveQueueRepository;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -69,6 +71,25 @@ public class JpaLiveQueueRepository implements LiveQueueRepository {
                 .setParameter("subject", subjectSlug)
                 .setParameter("now", now)
                 .executeUpdate();
+    }
+
+    @Override
+    public Map<String, Integer> waiting(UUID exceptUserId, Instant since) {
+        List<?> rows = entityManager
+                .createNativeQuery("""
+                        select subject_slug, count(*) from ranked_queue
+                        where user_id <> :userId and matched_duel_id is null and heartbeat_at >= :since
+                        group by subject_slug
+                        """)
+                .setParameter("userId", exceptUserId)
+                .setParameter("since", since)
+                .getResultList();
+        Map<String, Integer> waiting = new HashMap<>();
+        for (Object row : rows) {
+            Object[] columns = (Object[]) row;
+            waiting.put((String) columns[0], ((Number) columns[1]).intValue());
+        }
+        return waiting;
     }
 
     @Override

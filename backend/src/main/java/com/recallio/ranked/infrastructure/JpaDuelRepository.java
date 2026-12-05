@@ -10,7 +10,12 @@ import com.recallio.ranked.domain.Duel.DuelAnswer;
 import com.recallio.ranked.domain.Duel.DuelPlayer;
 import com.recallio.ranked.domain.Duel.Mode;
 import com.recallio.ranked.domain.Duel.Status;
+import com.recallio.ranked.domain.LeagueChange;
+import com.recallio.ranked.domain.LeagueChange.Movement;
+import com.recallio.ranked.domain.LeagueChange.Position;
+import com.recallio.ranked.domain.Rank;
 import com.recallio.ranked.domain.RankedRepositories.DuelRepository;
+import com.recallio.ranked.domain.RankedRepositories.Settlement;
 import com.recallio.ranked.domain.Season;
 import com.recallio.ranked.domain.glicko.Rating;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -20,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /** Un duel est un petit agrégat : il se lit en entier, ses joueurs et leurs réponses avec. */
 @ApplicationScoped
@@ -163,31 +169,60 @@ public class JpaDuelRepository implements DuelRepository {
     }
 
     @Override
-    public void settle(UUID duelId, Status status, Map<UUID, Double> ratingsAfter, Instant now) {
+    public void settle(UUID duelId, Status status, Map<UUID, Settlement> settlements, Instant now) {
         entityManager
                 .createNativeQuery("update duel set status = :status, finished_at = :now where id = :id")
                 .setParameter("status", status.name())
                 .setParameter("now", now)
                 .setParameter("id", duelId)
                 .executeUpdate();
-        ratingsAfter.forEach((userId, rating) -> entityManager
-                .createNativeQuery(
-                        "update duel_player set rating_after = :rating where duel_id = :duelId and user_id = :userId")
-                .setParameter("rating", rating)
+        settlements.forEach((userId, settlement) -> settlePlayer(duelId, userId, settlement));
+    }
+
+    private void settlePlayer(UUID duelId, UUID userId, Settlement settlement) {
+        LeagueChange league = settlement.league();
+        Position before = league.before();
+        Position after = league.after();
+        entityManager
+                .createNativeQuery("""
+                        update duel_player
+                        set rating_after = :rating, league_movement = :movement,
+                            league_step_before = cast(:stepBefore as smallint),
+                            league_points_before = cast(:pointsBefore as integer),
+                            league_shield_before = cast(:shieldBefore as smallint),
+                            league_step_after = cast(:stepAfter as smallint),
+                            league_points_after = cast(:pointsAfter as integer),
+                            league_shield_after = cast(:shieldAfter as smallint),
+                            league_delta = :delta, league_season_best = :seasonBest
+                        where duel_id = :duelId and user_id = :userId
+                        """)
+                .setParameter("rating", settlement.ratingAfter())
+                .setParameter("movement", league.movement().name())
+                .setParameter(
+                        "stepBefore", before == null ? null : before.rank().step())
+                .setParameter("pointsBefore", before == null ? null : before.points())
+                .setParameter("shieldBefore", before == null ? null : before.shieldDuels())
+                .setParameter("stepAfter", after == null ? null : after.rank().step())
+                .setParameter("pointsAfter", after == null ? null : after.points())
+                .setParameter("shieldAfter", after == null ? null : after.shieldDuels())
+                .setParameter("delta", league.delta())
+                .setParameter("seasonBest", league.seasonBest())
                 .setParameter("duelId", duelId)
                 .setParameter("userId", userId)
-                .executeUpdate());
+                .executeUpdate();
     }
 
     @Override
-    public List<Duel> recent(UUID userId, int limit) {
+    public List<Duel> recent(UUID userId, Optional<String> subjectSlug, int limit) {
         List<?> ids = entityManager
                 .createNativeQuery("""
                         select d.id from duel d join duel_player p on p.duel_id = d.id
                         where p.user_id = :userId
+                          and (cast(:subject as text) is null or d.subject_slug = cast(:subject as text))
                         order by d.created_at desc
                         """, UUID.class)
                 .setParameter("userId", userId)
+                .setParameter("subject", subjectSlug.orElse(null))
                 .setMaxResults(limit)
                 .getResultList();
         return ids.stream().map(id -> find((UUID) id).orElseThrow()).toList();
@@ -240,7 +275,9 @@ public class JpaDuelRepository implements DuelRepository {
         List<?> rows =
                 entityManager.createNativeQuery("""
                         select user_id, seat, rating_before, deviation_before, volatility_before, joined_at,
-                               finished_at, rating_after
+                               finished_at, rating_after, league_movement, league_step_before,
+                               league_points_before, league_shield_before, league_step_after, league_points_after,
+                               league_shield_after, league_delta, league_season_best
                         from duel_player where duel_id = :id order by seat
                         """).setParameter("id", duelId).getResultList();
         return rows.stream()
@@ -254,9 +291,33 @@ public class JpaDuelRepository implements DuelRepository {
                             instant(columns[5]),
                             answers(duelId, userId),
                             nullableInstant(columns[6]),
-                            columns[7] == null ? null : number(columns[7]));
+                            columns[7] == null ? null : number(columns[7]),
+                            leagueChange(columns));
                 })
                 .toList();
+    }
+
+    /** Les colonnes {@code league_*} d'un joueur, à partir de la neuvième ; rien pour un duel sans points de ligue. */
+    private static @Nullable LeagueChange leagueChange(@Nullable Object[] columns) {
+        Object movement = columns[8];
+        if (movement == null) {
+            return null;
+        }
+        Object delta = columns[15];
+        return new LeagueChange(
+                Movement.valueOf((String) movement),
+                position(columns[9], columns[10], columns[11]),
+                position(columns[12], columns[13], columns[14]),
+                delta == null ? 0 : integer(delta),
+                Boolean.TRUE.equals(columns[16]));
+    }
+
+    private static @Nullable Position position(
+            @Nullable Object step, @Nullable Object points, @Nullable Object shield) {
+        if (step == null || points == null) {
+            return null;
+        }
+        return new Position(Rank.ofStep(integer(step)), integer(points), shield == null ? 0 : integer(shield));
     }
 
     private List<DuelAnswer> answers(UUID duelId, UUID userId) {

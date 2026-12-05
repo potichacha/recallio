@@ -60,7 +60,9 @@ class RankedRulesTest {
 
         standing = standing.after(new Rating(1720, 150, 0.06), Game.WIN).after(new Rating(1650, 140, 0.06), Game.LOSS);
 
-        assertThat(standing.rank()).contains(new Rank(Tier.GOLD, 1));
+        // Placé Platine IV à 40 points, il en perd 30 : le rang affiché ne suit plus la cote d'un coup (ADR 0083).
+        assertThat(standing.rank()).contains(new Rank(Tier.PLATINUM, 4));
+        assertThat(standing.league()).isEqualTo(new League(new Rank(Tier.PLATINUM, 4), 10, 0));
         assertThat(standing.peakTier()).contains(Tier.PLATINUM);
         assertThat(standing.wins()).isEqualTo(5);
         assertThat(standing.losses()).isEqualTo(1);
