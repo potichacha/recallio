@@ -19,7 +19,24 @@ import { button } from './ui/button'
  * sur la maquette ; en tête d'un téléphone, il n'est là que pour un visiteur : connecté, la série, l'XP et l'avatar
  * prennent sa place, et l'onglet « Accueil » ramène à l'accueil.
  */
-function Brand({ side = false }: { side?: boolean }) {
+function Brand({ side = false, hero = false }: { side?: boolean; hero?: boolean }) {
+  if (hero) {
+    // Sur le bloc d'accroche de la page publique : le nom en clair, et Rico en silhouette, lisible sur la marque.
+    return (
+      <NavLink
+        to="/"
+        className="flex items-center gap-2 text-[1.375rem] font-black tracking-[-0.025rem] text-on-hero lowercase md:hidden"
+      >
+        <svg aria-hidden="true" viewBox="0 0 72 72" className="size-[1.875rem] shrink-0">
+          <path d="M18 10l6-9 7 9M41 10l7-9 6 9" className="fill-on-hero" />
+          <rect x="6" y="10" width="60" height="58" rx="20" className="fill-on-hero" />
+          <circle cx="26" cy="36" r="6" className="fill-hero" />
+          <circle cx="46" cy="36" r="6" className="fill-hero" />
+        </svg>
+        Recallio
+      </NavLink>
+    )
+  }
   return (
     <NavLink
       to="/"
@@ -50,8 +67,16 @@ function Avatar({ name }: { name: string | undefined }) {
   )
 }
 
+/**
+ * « Se connecter », sur le bloc d'accroche de la page publique d'un téléphone : une pastille pleine, plus sombre que le
+ * bloc, lisible aussi devant son disque jaune. Sur un ordinateur, l'en-tête est hors du bloc, et le bouton garde sa
+ * couleur.
+ */
+const SIGN_IN_ON_HERO =
+  'max-md:rounded-full max-md:bg-hero-press max-md:text-on-hero max-md:hover:bg-hero-press max-md:focus-visible:outline-on-hero'
+
 /** Ce que l'en-tête montre de la session : la série, l'XP et l'avatar, ou « Se connecter » pour un visiteur. */
-function SessionControls() {
+function SessionControls({ hero }: { hero: boolean }) {
   const session = useSession()
   const location = useLocation()
   // Appelé dès la connexion : le premier appel crée le profil avec le fuseau du navigateur.
@@ -64,11 +89,11 @@ function SessionControls() {
   if (session.status === 'anonymous') {
     return (
       <>
-        <Brand />
+        <Brand hero={hero} />
         <button
           type="button"
           onClick={() => session.login(location.pathname + location.search)}
-          className={`ml-auto ${button({ variant: 'quiet', size: 'md' })}`}
+          className={`ml-auto ${button({ variant: 'quiet', size: 'md' })} ${hero ? SIGN_IN_ON_HERO : ''}`}
         >
           Se connecter
         </button>
@@ -176,10 +201,14 @@ export function Layout() {
             {!mode.focus && <PlusCard />}
           </div>
           <div className="min-w-0 flex-1">
+            {/*
+              Sur la page publique (mode `hero`), l'en-tête d'un téléphone garde sa place mais perd son fond et ne
+              reste pas collé : le bloc d'accroche remonte dessous, et rien ne bouge quand la page arrive.
+            */}
             <header
-              className={`sticky top-0 z-20 min-h-14 items-center gap-2 bg-canvas px-5 py-1.5 md:static md:min-h-0 md:justify-end md:gap-3 md:bg-transparent md:px-0 md:pt-0 md:pb-5 ${mode.focus ? 'hidden md:flex' : 'flex'}`}
+              className={`z-20 min-h-14 items-center gap-2 px-5 py-1.5 md:static md:min-h-0 md:justify-end md:gap-3 md:bg-transparent md:px-0 md:pt-0 md:pb-5 ${mode.hero ? 'relative' : 'sticky top-0 bg-canvas'} ${mode.focus ? 'hidden md:flex' : 'flex'}`}
             >
-              <SessionControls />
+              <SessionControls hero={mode.hero} />
             </header>
             <main
               ref={main}

@@ -5,15 +5,29 @@ import { seriousViolations } from './support/axe'
 /** Au plus les douze domaines des bases de Go : une borne contre une boucle sans fin si la page cassait. */
 const MAX_DOMAINS = 20
 
-/** Répond à chaque question du domaine, juste ou non : le premier choix, ou « x » dans chaque trou. Le serveur corrige. */
+/** Au plus les questions d'un domaine, avec de la marge : une borne contre une boucle sans fin. */
+const MAX_QUESTIONS = 5
+
+/**
+ * Répond aux questions du domaine, posées une à la fois, juste ou non : le premier choix, ou « x » dans chaque trou.
+ * « Continuer » mène à la suivante, « Valider » envoie le domaine au serveur, qui le corrige.
+ */
 async function answerDomain(domain: Locator) {
-  for (const question of await domain.getByRole('group').all()) {
-    const choice = question.getByRole('radio').or(question.getByRole('checkbox')).first()
+  const goOn = domain.getByRole('button', { name: /^(Continuer|Valider)$/ })
+  for (let asked = 0; asked < MAX_QUESTIONS; asked++) {
+    const choice = domain.getByRole('radio').or(domain.getByRole('checkbox')).first()
+    await expect(choice.or(domain.getByRole('textbox').first())).toBeVisible()
     if (await choice.isVisible()) {
       await choice.check()
     } else {
-      for (const blank of await question.getByRole('textbox').all()) await blank.fill('x')
+      for (const blank of await domain.getByRole('textbox').all()) await blank.fill('x')
     }
+    const last = (await goOn.textContent()) === 'Valider'
+    const question = await domain.getByRole('group').first().textContent()
+    await goOn.click()
+    if (last) return
+    // La question suivante a pris la place de celle-ci.
+    await expect(domain.getByRole('group').first()).not.toHaveText(question ?? '')
   }
 }
 
@@ -23,19 +37,19 @@ test.describe('Test de niveau (ADR 0068)', () => {
   }) => {
     await signIn(page, USERS.alice, '/subjects/go/level-check')
     await expect(page.getByRole('heading', { name: 'Test de niveau : Go' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Quitter le test', exact: true })).toBeVisible()
     // Une base déjà utilisée peut garder un test précédent : l'introduction le dit, et le test se repasse.
     await page.getByRole('button', { name: 'Commencer le test', exact: true }).click()
 
     const result = page.getByRole('region', { name: 'Test terminé', exact: true })
     const domain = page.getByRole('region', { name: /^Domaine \d+ sur \d+ : / })
-    // « Valider » n'est que dans un domaine pas encore corrigé : le domaine suivant est bien là.
-    const validate = domain.getByRole('button', { name: 'Valider', exact: true })
+    // « Je ne sais pas encore » n'est que dans un domaine pas encore corrigé : le domaine suivant est bien là.
+    const skip = domain.getByRole('button', { name: 'Je ne sais pas encore', exact: true })
     // Les réponses sont justes ou non : le test s'arrête après deux domaines ratés de suite, ou au dernier.
     for (let asked = 0; asked < MAX_DOMAINS; asked++) {
-      await expect(result.or(validate)).toBeVisible()
+      await expect(result.or(skip)).toBeVisible()
       if (await result.isVisible()) break
       await answerDomain(domain)
-      await validate.click()
       await expect(
         domain.getByText(/^(Domaine réussi : tu sautes \d+ notions?|À voir dans le Tour)$/),
       ).toBeVisible()

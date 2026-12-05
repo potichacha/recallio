@@ -295,6 +295,8 @@ describe('the links to the legal pages (ADR 0074)', () => {
     renderAt('/welcome', fakeSession({ status: 'authenticated', userName: 'Alice' }))
 
     await screen.findByRole('heading', { name: 'Qu’est-ce qui t’amène ?' })
+    // Les liens sont sur l'écran du but, une fois le profil et les sujets chargés.
+    await screen.findByRole('radiogroup', { name: 'Ton but' })
     const links = legalLinks(screen.getByRole('main'))
     expect(links.privacy).toHaveAttribute('href', '/confidentialite')
     expect(links.notice).toHaveAttribute('href', '/mentions-legales')

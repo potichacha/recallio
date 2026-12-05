@@ -52,6 +52,9 @@ const MEMBER_PAGES = [
   '/play/join',
   '/ranked',
   '/groups',
+  // Le premier login et l'introduction du test de niveau (ADR 0077) : les ouvrir n'enregistre rien.
+  '/welcome',
+  '/subjects/java/level-check',
 ]
 
 /** Attend que la page soit affichée : son titre est là, et plus rien ne charge. */
