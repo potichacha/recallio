@@ -1580,8 +1580,13 @@ l'authentification du domaine par Brevo (jusqu'à 48 heures).
 - [ ] Relire les deux pages légales, avec la liste en fin de section.
 - [ ] Brancher la surveillance de la disponibilité (ci-dessous).
 - [ ] Faire toi-même, sur ton téléphone, le parcours d'un nouveau venu : l'essai sans compte, l'inscription, le premier
-      login, une session de révision, une page du Tour, l'installation de la PWA, un rappel accepté.
-- [ ] Ouvrir `/admin/beta`, `/admin/retention` et `/admin/reports` avec ton compte : les trois s'affichent.
+      login et son but, une leçon du chemin jusqu'à « Leçon terminée ! », les révisions du jour, quelques questions de
+      révision intensive sur deux sujets, puis une partie à code qu'un second appareil rejoint sans compte, jusqu'au
+      classement et à son partage ; enfin l'installation de la PWA et un rappel accepté. C'est le parcours que joue
+      `e2e/tests/three-doors.spec.ts`, mais sur un vrai téléphone, ce qu'aucun parcours ne fait
+      (`docs/accessibilite.md`).
+- [ ] Ouvrir `/admin/beta`, `/admin/retention`, `/admin/reports` et `/admin/access-codes` avec ton compte : les quatre
+      s'affichent.
 
 ### Surveiller la disponibilité
 

@@ -65,6 +65,30 @@ describe('the step of the « Apprendre » card, for a subject with a Tour (ADR 0
     })
   })
 
+  it('moves on to the next lesson once the lesson of the last page opened is validated', () => {
+    const step = tourLearnStep('go', OUTLINE, {
+      validatedNotions: ['bienvenue'],
+      lastPage: { notion: 'bienvenue', page: 1 },
+    })
+
+    expect(step).toMatchObject({
+      to: '/subjects/go/tour/paquets',
+      chapter: 'Premiers pas',
+      done: 1,
+      next: 'Les paquets',
+      started: true,
+    })
+  })
+
+  it('reopens the last page opened once every lesson is done', () => {
+    const step = tourLearnStep('go', OUTLINE, {
+      validatedNotions: ['bienvenue', 'paquets', 'entiers', 'chaines'],
+      lastPage: { notion: 'paquets', page: 2 },
+    })
+
+    expect(step).toMatchObject({ to: '/subjects/go/tour/paquets?page=2', chapter: 'Premiers pas' })
+  })
+
   it('goes to the first lesson to discover when the last page left the Tour', () => {
     const step = tourLearnStep('go', OUTLINE, {
       validatedNotions: ['bienvenue'],

@@ -32,30 +32,37 @@ Si je te dis "écris-le", "montre-moi la solution" ou "génère ce fichier", tu 
 ## 2. Le produit
 
 ### 2.1 Vision
-Une application web (PWA, utilisable sur mobile) pour **réviser les entretiens techniques** de façon quotidienne et ludique :
+Une application web (PWA, utilisable sur mobile) pour **réviser les entretiens techniques** de façon quotidienne et ludique. Elle se raconte en **trois portes** (ADR 0077) :
+- **Apprendre** : par sujet, un **chemin** de leçons courtes, comme le Go Tour : un texte, un programme à modifier et à exécuter, et quelques questions pour valider chaque notion, comme sur Ornikar (ADR 0037) ; puis les **révisions du jour**, en **répétition espacée**, pour mémoriser durablement ; un Tour « Programmer de zéro » pour qui n'a jamais programmé ;
+- **S'entraîner** : des questions en boucle, plusieurs sujets mélangés, comme en entretien (la révision intensive, ADR 0078), l'examen blanc et le carnet d'erreurs ;
+- **Jouer** : les mêmes questions pour tous, un chrono, un classement à partager : les **parties à code**, rejointes par six chiffres, même sans compte (ADR 0080, 0082), le défi du jour, le classé, les **groupes**.
+
+Autour des portes :
 - des cartes déjà rédigées, orientées questions d'entretien, réparties en **sujets** : langages, frameworks, cloud, fondamentaux, IA... (Java et Go pour commencer, d'autres ajoutés petit à petit, voir 2.5) ;
-- plusieurs formats de questions (flashcard, QCM, "qu'affiche ce code ?", question de situation ouverte) ;
-- une **répétition espacée** pour mémoriser durablement ;
-- un **Tour** par langage pour l'apprendre pas à pas, comme le Go Tour : des pages courtes, un programme à modifier et à exécuter sur chacune, et quelques questions pour valider chaque notion, comme sur Ornikar (ADR 0037) ; un Tour « Programmer de zéro » pour qui n'a jamais programmé ;
-- de la **gamification** (XP par sujet, streak quotidien) ;
-- plus tard, des **groupes** avec classement et un **mode live** chronométré entre membres ;
+- plusieurs formats de questions (question de cours, QCM, « qu'affiche ce code ? », mise en situation, exercice de code...), tous corrigés par le serveur (5.3) ;
+- de la **gamification** (XP par sujet, streak quotidien) et des **amis** (une série à deux, une quête à deux, une ligue de la semaine : ADR 0081) ;
+- **« Plus »**, un droit attaché au compte, ouvert par des codes d'accès avant tout paiement (ADR 0079) ;
 - à terme, une offre pour les entreprises (ESN qui préparent leurs consultants aux entretiens clients, équipes qui entretiennent leur niveau).
 
 ### 2.2 Utilisateurs
-- **Candidat / développeur** : révise seul, chaque jour.
+- **Visiteur** (sans compte) : lit le catalogue et le Tour, essaie un sujet en cinq questions, ouvre un profil public.
+- **Invité** (sans compte) : joue une partie à code sous un pseudo, et rien d'autre (ADR 0082).
+- **Candidat / développeur** : apprend, révise chaque jour, s'entraîne, joue ; invite ses amis par un lien.
 - **Créateur de groupe** : crée un groupe, invite des membres, choisit les thèmes, la difficulté et les règles.
 - **Membre de groupe** : révise et participe aux défis du groupe.
+- **Admin** : relit les brouillons, traite les signalements, lit les pages « Bêta » et rétention, crée les lots de codes d'accès.
 - **Admin d'organisation** (phase entreprise) : gère les utilisateurs de son entreprise, consulte des statistiques agrégées, ajoute des questions propres à l'entreprise.
 
 ### 2.3 Hors périmètre de la V1
-Mode live, exécution de code, correction des réponses ouvertes par IA, SSO entreprise, multi-organisation, paiement, application mobile native. Ne pas anticiper ces fonctionnalités dans le code au-delà de ce qui est décrit en section 4 (pas de sur-ingénierie, principe YAGNI).
+Correction des réponses ouvertes par IA, paiement, vies (ADR 0077), SSO entreprise, multi-organisation, application mobile native. Le mode live et l'exécution de code, d'abord hors périmètre, ont été avancés (ADR 0021, 0030). Ne pas anticiper ces fonctionnalités dans le code au-delà de ce qui est décrit en section 4 (pas de sur-ingénierie, principe YAGNI).
 
 ### 2.4 Philosophie anti-triche
 Il est impossible d'empêcher totalement l'usage d'une IA ou d'internet dans un navigateur. Règles produit :
-- en **révision personnelle**, aucune mesure anti-triche : tricher ne nuit qu'au tricheur ;
+- en **révision personnelle**, aucune mesure anti-triche : tricher ne nuit qu'au tricheur ; de même pour une leçon et pour la révision intensive, dont la limite du jour borne un usage, pas une triche (ADR 0079) ;
 - dans les **groupes**, les classements valorisent la **régularité** (streak, révisions faites) plus que le score brut ;
 - entre **amis**, la ligue de la semaine ne classe que sur les jours tenus (ADR 0081) ;
 - le **mode live** (phase 3), synchronisé et chronométré, est un contexte compétitif ; le **mode classé** (phase 3 ter, ADR 0025) en sera le second. Les deux n'utilisent que des formats corrigés par le serveur, avec un chrono mesuré par le serveur ;
+- une **partie à code** se joue entre gens qui se sont passé le code, invités compris : son résultat ne rapporte ni XP, ni série, ni rang (ADR 0080, 0082) ;
 - le **défi du jour** (ADR 0067) garantit une seule tentative par compte, corrigée par le serveur, mais sans chrono : son score partagé vaut ce que vaut la parole du joueur, et ses chiffres du jour sont agrégés, sans classement ;
 - pas de surveillance intrusive (webcam, détection invasive).
 
@@ -77,12 +84,12 @@ Recallio n'est pas une application « Java » : c'est un **catalogue de sujets d
 | IA | Machine learning, LLM & prompting |
 
 - **Ce que voit l'utilisateur** :
-  - il **suit un sujet en l'ouvrant** : au premier login, guidé par son but (débuter, apprendre un autre langage, préparer un entretien), ou depuis les pages Cours, Tour et Révisions ; son profil les liste (ADR 0052) ;
+  - il **suit un sujet en l'ouvrant** : au premier login, guidé par son but (débuter, apprendre un autre langage, préparer un entretien), ou depuis les sujets de la porte « Apprendre », les Tours et les révisions ; son profil les liste (ADR 0052) ;
   - ses révisions puisent dans ces sujets uniquement ;
   - il peut aussi réviser un sujet ou un thème en particulier.
 - **Progression** : par sujet et par thème (tableau de bord), et streak global (un seul objectif quotidien, tous sujets confondus).
 - **Publication** : un sujet peut exister en **brouillon** (importé, visible seulement par les admins) avant d'être **publié**. On peut ainsi relire un nouveau document en conditions réelles.
-- **Annonce** : les pages Cours, Tour et Révisions montrent aussi les brouillons à tous, grisés, « work in progress » ; leur contenu reste réservé aux admins. Un sujet annoncé peut n'avoir encore que son `subject.yaml` (ADR 0052).
+- **Annonce** : les sujets de la porte « Apprendre », des Tours et des révisions montrent aussi les brouillons à tous, grisés, « work in progress » ; leur contenu reste réservé aux admins. Un sujet annoncé peut n'avoir encore que son `subject.yaml` (ADR 0052).
 - **Ajouter un sujet ne demande aucun code** : un nouveau fichier dans `content/source/`, décrit par son en-tête (5.4), relu par pull request. Si un sujet a besoin d'un comportement particulier, c'est un signe que le format doit évoluer (ADR), pas qu'il faut un cas spécial dans le parseur.
 - **Groupes et mode live** (phases 2 et 3) : un groupe choisit ses sujets (puis ses thèmes) ; une partie live porte sur un sujet.
 
@@ -123,13 +130,13 @@ Modules prévus (créés au fur et à mesure des phases, pas tous dès le dépar
 | Module | Responsabilité | Phase |
 |---|---|---|
 | `content` | catégories, sujets, thèmes, cartes, versions de cartes, import du contenu | 1 |
-| `review` | sessions de révision, planification par répétition espacée (FSRS), historique | 1 |
+| `review` | sessions de révision, planification par répétition espacée (FSRS), historique ; ce qui se corrige sans rien planifier : progression du Tour, entraînement, révision intensive, examen blanc, défi du jour, test de niveau | 1 |
 | `user` | profil utilisateur lié à l'identité OIDC, préférences (fuseau horaire) | 1 |
 | `gamification` | XP, streaks, succès ; rétention et parcours des visiteurs, pour les admins (ADR 0050, 0064) | 1 |
 | `group` | groupes, membres, invitations, réglages, classements | 2 |
 | `live` | parties synchronisées en temps réel : celles d'un groupe, et les parties à code (ADR 0080), où l'on joue aussi en invité (ADR 0082) | 3 |
 | `feedback` | signalements d'erreurs dans le contenu (ADR 0042) | 3 ter |
-| `ranked` | classé : cotes Glicko-2 des joueurs et des cartes, rangs, duels, saisons (ADR 0046) | 3 ter |
+| `ranked` | classé : cotes Glicko-2 des joueurs et des cartes, rangs, duels, saisons (ADR 0046), points de ligue et échelle (ADR 0083) | 3 ter |
 | `notification` | rappels par notification Web Push, sur acceptation (ADR 0047) | 3 ter |
 | `entitlement` | le droit « Plus » et les codes d'accès qui l'ouvrent (ADR 0079) | refonte « trois portes » |
 | `friend` | amis par lien d'invitation, série à deux, quête à deux, ligue de la semaine (ADR 0081) | refonte « trois portes » |
@@ -173,7 +180,7 @@ Si une règle devient gênante, on en discute et on consigne l'exception dans un
 - Les endpoints qui modifient la progression (enregistrer une réponse) sont **idempotents** (identifiant de requête côté client) pour supporter les retries sur mobile.
 
 ### 4.5 Sécurité
-- Toutes les routes sauf la santé, le contenu public (catalogue, Tour, plan du site : ADR 0065), l'essai sans compte (ADR 0050) et la visite de la page publique (ADR 0064) nécessitent un JWT valide. Une partie à code se cherche, se rejoint et se joue aussi en invité (ADR 0082) : un jeton opaque, pour une seule partie, sans cookie ; un invité n'atteint rien d'autre. La page du défi du jour s'ouvre sans compte, pour un lien partagé ; ses routes en demandent un (ADR 0067).
+- Toutes les routes sauf la santé, le contenu public (catalogue, Tour, plan du site : ADR 0065), l'essai sans compte (ADR 0050), un profil public (ADR 0043) et la visite de la page publique (ADR 0064) nécessitent un JWT valide. Une partie à code se cherche, se rejoint et se joue aussi en invité (ADR 0082) : un jeton opaque, pour une seule partie, sans cookie ; un invité n'atteint rien d'autre. La page du défi du jour s'ouvre sans compte, pour un lien partagé ; ses routes en demandent un (ADR 0067).
 - Autorisation vérifiée **côté serveur pour chaque ressource** (un utilisateur ne lit que sa progression, un membre ne voit que ses groupes).
 - Chacun peut télécharger ses données et supprimer son compte ; un module qui garde des données personnelles implémente `PersonalData` (ADR 0056). La politique de confidentialité dit ce que le code garde : une donnée, un stockage ou un prestataire de plus s'y reporte (ADR 0074).
 - Secrets uniquement en variables d'environnement, jamais dans le dépôt.
@@ -325,6 +332,7 @@ La relecture d'un sujet déjà rédigé se fait par couches :
 
 ### 6.1 Révision
 - Une **session** propose les cartes **dues** (selon la planification) puis de nouvelles cartes, dans la limite d'un nombre quotidien de nouvelles cartes réglable.
+- Les **révisions du jour** (`/review`, ADR 0077) ouvrent la session : les cartes à revoir, tous sujets suivis confondus, puis chaque sujet avec ses cartes dues et ses nouvelles cartes ; « Commencer » lance le sujet qui a le plus à revoir.
 - Une session porte sur **un sujet**, pour une **durée** choisie (5, 10, 15 ou 20 minutes, ou sans limite), et le serveur y corrige chaque question (ADR 0048, 0063). La durée borne la session sans presser la réponse : la carte en cours n'est jamais coupée.
 - **Chaque question se corrige** : on choisit parmi des réponses propres à la carte, mélangées à chaque affichage, et le serveur corrige ; juste, la carte est retrouvée (Bien), fausse, elle est à revoir (ADR 0051). Personne ne se note soi-même.
 - Plus personne ne s'auto-évalue (ADR 0063) : dans un dossier de sujet, chaque carte a ses choix, et l'import refuse une carte qui n'en a pas. Une carte d'un document Markdown sans choix (un sujet en brouillon) ne se révise pas : elle attend sa réécriture en dossier.
@@ -367,12 +375,27 @@ La relecture d'un sujet déjà rédigé se fait par couches :
 ### 6.6 Le Tour (phase 3 quater, ADR 0037)
 - Deux publics : quelqu'un qui programme déjà dans un autre langage suit le Tour de ce langage, au niveau du Go Tour ; quelqu'un qui n'a jamais programmé suit « Programmer de zéro ».
 - Une page appartient à une notion : un texte pour découvrir, un exemple à modifier et à exécuter, et parfois un « À toi » dont le serveur compare la sortie à celle attendue. L'ordre est celui du référentiel.
+- Le **chemin** d'un sujet (porte « Apprendre », ADR 0077) range le Tour en **unités** (ses chapitres) et en **leçons** (ses notions) : terminées, en cours, à venir. Il met en avant la leçon suivante sans rien verrouiller : une leçon à venir s'ouvre.
+- Une **leçon**, ce sont les pages de la notion, puis ses questions, une à la fois, chacune avec son verdict ; à la fin, « Leçon terminée ! », ou les questions à refaire.
 - Sur un écran large, la page a deux colonnes : le cours à gauche, avec « Teste-toi » (des questions de la notion à retourner), le code à droite (ADR 0050).
-- Une notion se valide à la fin de sa dernière page, en répondant juste à 2 ou 3 de ses questions, corrigées par le serveur ; elle reste validée. Ces réponses ne sont pas enregistrées comme des révisions : FSRS ne voit que les vraies révisions, espacées.
+- Une notion se valide à la fin de sa dernière page, en répondant juste à ses 2 ou 3 questions, toutes, corrigées par le serveur ; elle reste validée. Ces réponses ne sont pas enregistrées comme des révisions : FSRS ne voit que les vraies révisions, espacées.
 - Pour qui apprend, valider une notion dans le Tour l'ouvre à la révision (ADR 0059).
 - Qui programme déjà peut passer le **test de niveau** (ADR 0068), au premier login ou depuis le sommaire : le Tour saute les bases qu'il y montre, marquées « Connue » dans le sommaire, et « Commencer le Tour » part de la première notion à découvrir.
 - En fin de chapitre, ses exercices ; depuis chaque page, « S'entraîner » ouvre toutes les cartes de la notion, corrigées par le serveur quand leur format le permet, sans rien enregistrer (ADR 0038).
 - Chaque langage a son Tour, fait de contenu seulement ; un nouveau langage demande aussi son image de bac à sable.
+
+### 6.7 La révision intensive (ADR 0078)
+- De 1 à 5 sujets publiés, mélangés, pour un poste visé (junior, confirmé, senior), qui règle le niveau et la priorité des notions tirées ; sans fin : on arrête quand on veut.
+- Le serveur corrige chaque réponse. Avec « formuler d'abord », la question s'affiche sans ses choix : on écrit sa réponse, qui ne quitte pas l'appareil, puis les choix apparaissent.
+- Le bilan range les notions de la séance : à retravailler, ou solides.
+- Rien dans FSRS, ni XP, ni série : le serveur ne garde qu'un compteur par jour.
+- Sans « Plus », 20 réponses corrigées par jour (celui de chacun, dans son fuseau) ; l'écran dit ensuite que ça repart le lendemain.
+
+### 6.8 « Plus » et les codes d'accès (ADR 0079)
+- « Plus » est un droit attaché au compte, avec une date de fin. Il lève la limite du jour de la révision intensive, et rien d'autre pour l'instant : l'examen blanc et le compte à rebours restent gratuits.
+- Seuls des **codes d'accès** l'ouvrent : un admin en crée des lots (des jours de Plus, un nombre d'utilisations, une expiration), les révoque, et ne voit les codes qu'à leur création. Un code prolonge un droit en cours depuis sa fin.
+- Dix codes ratés en une heure bloquent le compte une heure au plus.
+- Ni prix, ni achat : le paiement attend la bêta (2.3).
 
 ---
 
@@ -390,7 +413,7 @@ Tables principales de la V1 (noms en anglais, `snake_case`, identifiants UUID v7
 - `points_ledger` (id, user_id, amount, reason, subject_slug, source_id, occurred_at) : le registre de l'XP (ADR 0035)
 - `daily_activity` (user_id, local_date, cards_reviewed, goal_reached) : base du calcul du streak
 
-Phases suivantes : `study_group`, `group_member`, `group_settings`, `group_invitation`, `challenge`, `live_session`, `organization`.
+Phases suivantes : `study_group`, `group_member`, `group_settings`, `group_invitation`, `challenge`, `live_game`, `live_game_player`, `organization`. Refonte « trois portes » : `drill_activity`, `plus_entitlement`, `access_code_batch`, `access_code`, `friendship`, `friend_invitation`, `duo_quest`. Le détail des modules et des migrations est dans `docs/architecture.md`.
 
 Toute évolution du schéma passe par une migration Flyway versionnée, rétrocompatible avec la version du code précédente (ajouter avant de supprimer).
 
@@ -651,7 +674,7 @@ Le produit se raconte en trois portes : **Apprendre** (un chemin de leçons cour
 10. ✅ **Les amis** : les invitations, la série à deux, la quête à deux, la ligue de la semaine, classée sur la régularité (son ADR, `PersonalData`, la politique de confidentialité). Le serveur (ADR 0081) : le module `friend`, le lien d'invitation (`/api/v1/me/friend-invitation`), les amis et la ligue (`/api/v1/me/friends`, `/league`), la quête à deux (`/api/v1/me/duo-quests`). Les écrans : « Amis » (`/friends`, depuis l'accueil, le menu latéral et le profil), avec la série à deux, la quête à deux, la ligue et « Inviter » ; un lien d'invitation s'ouvre à `/friends/invite`, son jeton dans le fragment de l'adresse. Les notifications « À toi ! » demanderont leur ADR.
 11. ✅ **Le premier contact** : la page publique, le choix du but, le test de niveau. La page publique s'ouvre sur un bloc d'accroche où la première question de l'essai se pose, puis raconte les trois portes ; le premier login va une étape par écran (le but, le sujet, puis la date d'entretien ou le test de niveau), sans changer ce qu'il enregistre ; le test de niveau pose une question à la fois, avec ses domaines en pastilles et un verdict par domaine (note du 2026-12-03 dans l'ADR 0077).
 12. ✅ **La finition** : chaque écran en sombre et sur ordinateur, les états vides et d'erreur avec Rico, l'accessibilité et la vitesse contrôlées en CI. Les écrans restés dans l'ancien style passent aux recettes (un en-tête commun `PageHeader`), l'essai sans compte devient une leçon ; `NotFoundState` et la disposition `page` de `ErrorState` ; un refus du serveur n'est plus redemandé ; l'accessibilité couvre toutes les routes dans les deux thèmes, avec un garde-fou qui échoue si une route est ajoutée sans y figurer (note du 2026-12-05 dans l'ADR 0077).
-13. **Les parcours de bout en bout**, la documentation (`docs/architecture.md`, les sections 2 et 6 de ce fichier) et la rétrospective.
+13. ✅ **Les parcours de bout en bout**, la documentation (`docs/architecture.md`, les sections 2 et 6 de ce fichier) et la rétrospective. Le parcours `three-doors` joue le critère de fin d'un trait, avec un compte créé par l'inscription : le but, une leçon, les révisions du jour, la révision intensive sur deux sujets, puis une partie à code rejointe par un invité ; le mur des 20 réponses de la révision intensive a son parcours. Ce qui attend est dans `docs/retro/trois-portes.md`.
 14. ✅ **Le classé à points de ligue** (ajouté le 2026-12-02, à faire avant les étapes 12 et 13 ; son ADR révise l'ADR 0046) : la cote Glicko-2 reste cachée ; par sujet, des points de ligue visibles, de 0 à 100 dans une division, gagnés ou perdus à chaque duel selon l'écart entre la cote et le rang affiché ; à 100, la promotion, puis un rang protégé pendant trois duels ; en Maître, des points sans plafond. L'échelle d'un sujet montre ses meilleurs joueurs : seuls les profils publics y ont leur nom (ADR 0043), chacun y voit sa place. Les planches : `Classe`, `DuelResultat`, `Promotion`, `Echelle`. Le serveur (ADR 0083) : les points, la protection et le meilleur rang dans `GET /api/v1/me/ranked`, la variation gardée avec chaque duel, l'échelle à `GET /api/v1/ranked/ladders/{subject}`, la migration `V40`. Les écrans : « Classé » (`/ranked`) avec l'écu du rang, les points, la barre vers la promotion et les derniers duels ; le résultat d'un duel et sa variation ; la promotion, dont l'image se partage quand le rang change ; l'échelle d'un sujet (`/ranked/<sujet>/ladder`). L'onglet « Mes amis » de l'échelle attend : il demande de réviser l'ADR 0081.
 - **Terminé quand** : un nouveau venu choisit son but, suit une leçon, fait ses révisions du jour, s'entraîne en boucle sur deux sujets, et joue une partie avec un ami qui l'a rejointe par un code.
 
