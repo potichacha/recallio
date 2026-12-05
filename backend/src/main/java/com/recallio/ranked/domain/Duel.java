@@ -89,6 +89,8 @@ public record Duel(
      * @param answers les questions qui lui ont été servies, dans l'ordre
      * @param finishedAt quand il a répondu à la dernière ; {@code null} avant
      * @param ratingAfter sa cote après le duel ; {@code null} tant qu'il n'est pas réglé
+     * @param league ce que le duel a changé à son rang et à ses points de ligue (ADR 0083) ; {@code null} tant qu'il
+     *     n'est pas réglé, et pour un duel réglé avant les points de ligue
      */
     public record DuelPlayer(
             UUID userId,
@@ -97,7 +99,8 @@ public record Duel(
             Instant joinedAt,
             List<DuelAnswer> answers,
             @Nullable Instant finishedAt,
-            @Nullable Double ratingAfter) {
+            @Nullable Double ratingAfter,
+            @Nullable LeagueChange league) {
 
         public DuelPlayer {
             answers = List.copyOf(answers);

@@ -277,7 +277,7 @@ public class DuelService {
         long seed = id.getMostSignificantBits() ^ id.getLeastSignificantBits();
         List<DuelPlayer> seated = IntStream.range(0, seats.size())
                 .mapToObj(index -> new DuelPlayer(
-                        seats.get(index).userId(), index, seats.get(index).rating(), now, List.of(), null, null))
+                        seats.get(index).userId(), index, seats.get(index).rating(), now, List.of(), null, null, null))
                 .toList();
         return new Duel(
                 id,

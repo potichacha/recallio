@@ -6,7 +6,10 @@ import com.recallio.user.domain.PublicProfileSettings;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -27,6 +30,24 @@ public class JpaPublicProfileRepository implements PublicProfileRepository {
     @Override
     public Optional<PublicProfileSettings> findByHandle(PublicHandle handle) {
         return find("handle = :key", handle.value());
+    }
+
+    @Override
+    public Map<UUID, PublicHandle> findVisibleHandles(Collection<UUID> userIds) {
+        if (userIds.isEmpty()) {
+            return Map.of();
+        }
+        List<?> rows = entityManager
+                .createNativeQuery(
+                        "select user_id, handle from public_profile where visible and user_id = any (cast(:ids as uuid[]))")
+                .setParameter("ids", userIds.toArray(UUID[]::new))
+                .getResultList();
+        Map<UUID, PublicHandle> handles = new HashMap<>();
+        for (Object row : rows) {
+            Object[] columns = (Object[]) row;
+            handles.put((UUID) columns[0], new PublicHandle((String) columns[1]));
+        }
+        return handles;
     }
 
     @Override

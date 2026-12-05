@@ -46,7 +46,23 @@ public final class RankedRepositories {
         void award(UUID userId, String subjectSlug, Season season, Tier tier, Instant now);
 
         List<Badge> badges(UUID userId);
+
+        /**
+         * Une page de l'échelle d'un sujet pour une saison (ADR 0083) : les joueurs classés, du meilleur rang au moins
+         * bon, puis par points ; à égalité, le premier arrivé à ce total est devant. Les joueurs en placement n'y sont
+         * pas.
+         */
+        List<LadderEntry> ladder(String subjectSlug, Season season, int offset, int limit);
+
+        /** Le nombre de joueurs classés d'un sujet pour une saison. */
+        int ladderSize(String subjectSlug, Season season);
+
+        /** La place du joueur sur cette échelle, à partir de 1 ; vide s'il n'est pas classé cette saison. */
+        Optional<Integer> ladderPosition(UUID userId, String subjectSlug, Season season);
     }
+
+    /** Une ligne de l'échelle d'un sujet. */
+    public record LadderEntry(UUID userId, League league) {}
 
     /** Un insigne de saison : le meilleur rang atteint dans un sujet. */
     public record Badge(String subjectSlug, Season season, Tier tier) {}
@@ -79,12 +95,19 @@ public final class RankedRepositories {
 
         void finish(UUID duelId, UUID userId, Instant now);
 
-        /** Règle le duel : son statut final, et la cote d'après de chaque joueur (vide pour un duel expiré). */
-        void settle(UUID duelId, Duel.Status status, Map<UUID, Double> ratingsAfter, Instant now);
+        /** Règle le duel : son statut final, et ce qu'il change pour chaque joueur (vide pour un duel expiré). */
+        void settle(UUID duelId, Duel.Status status, Map<UUID, Settlement> settlements, Instant now);
 
-        /** Les derniers duels de l'utilisateur, les plus récents d'abord. */
-        List<Duel> recent(UUID userId, int limit);
+        /**
+         * Les derniers duels de l'utilisateur, les plus récents d'abord.
+         *
+         * @param subjectSlug pour ne garder que ceux d'un sujet ; vide pour tous
+         */
+        List<Duel> recent(UUID userId, Optional<String> subjectSlug, int limit);
     }
+
+    /** Ce qu'un duel réglé change pour un joueur : sa cote d'après, et sa place affichée (ADR 0083). */
+    public record Settlement(double ratingAfter, LeagueChange league) {}
 
     /** La file du classé en direct, dans {@code ranked_queue}. */
     public interface LiveQueueRepository {
@@ -100,6 +123,9 @@ public final class RankedRepositories {
 
         /** Entre dans la file, ou s'y signale de nouveau. */
         void enqueue(UUID userId, String subjectSlug, Instant now);
+
+        /** Par sujet, les autres joueurs qui attendent un duel en direct et se sont signalés depuis {@code since}. */
+        Map<String, Integer> waiting(UUID exceptUserId, Instant since);
 
         void leave(UUID userId);
     }

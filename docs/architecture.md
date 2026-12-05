@@ -323,11 +323,13 @@ flowchart LR
 |---|---|
 | `domain.glicko.Glicko2`, `Rating` | Glicko-2 (Glickman, 2012) en Java pur : une période de notation par duel, ou par réponse pour une carte (ADR 0046). Les cotes ne quittent pas le serveur. |
 | `domain.Rank`, `Season`, `Standing` | Le rang d'une cote (Bronze à Maître, quatre divisions), la saison (un trimestre, remise à mi-chemin de 1500), la place d'un joueur dans un sujet : placement de 5 duels, meilleur rang de la saison. |
+| `domain.League`, `LeagueChange` | Les points de ligue (ADR 0083), en Java pur : le rang affiché, de 0 à 100 points par division, ce que vaut un duel selon l'écart entre la cote cachée et ce rang, la promotion et ses trois duels protégés, la rétrogradation, Maître sans plafond ; ce qu'un duel a changé, gardé avec lui. |
 | `domain.Duel`, `DuelScore`, `DuelDraw`, `DuelGrading` | Un duel : deux joueurs, 5 questions tirées près de leur niveau, 30 secondes chacune ; le plus de bonnes réponses gagne, puis le temps ; la correction par les règles de la carte. |
 | `application.CardDifficulty` | La cote de difficulté des cartes : observe `review.CardReviewed` (formats corrigés par le serveur) et les réponses des duels. |
 | `application.DuelService`, `DuelResolution` | Chercher un duel (asynchrone : le sien, le plus proche en cote, ou un nouveau ; direct : une file, `ranked_queue`), servir une question une fois, corriger, régler : les expirations se règlent à la lecture. |
-| `application.RankedViews`, `RankedProfiles` (package racine) | Les rangs, insignes et duels de l'utilisateur ; **API publique** : son rang par sujet, pour le profil public (ADR 0043). |
-| `api.DuelsResource`, `api.MyRankedResource` | `POST /api/v1/ranked/duels`, `POST` et `DELETE /api/v1/ranked/live-queue`, `GET /api/v1/ranked/duels/{id}`, `POST …/next`, `POST …/answers` ; `GET /api/v1/me/ranked` et `/duels`. |
+| `application.RankedViews`, `RankedProfiles` (package racine) | Les rangs, points de ligue, insignes et duels de l'utilisateur ; **API publique** : son rang par sujet, pour le profil public (ADR 0043). |
+| `application.LadderService` | L'échelle d'un sujet (ADR 0083) : les joueurs classés de la saison, lus dans un index ; les noms et adresses des seuls profils publics, par `user.PublicProfiles` ; la place de celui qui lit. |
+| `api.DuelsResource`, `api.MyRankedResource`, `api.LaddersResource` | `POST /api/v1/ranked/duels`, `POST` et `DELETE /api/v1/ranked/live-queue`, `GET /api/v1/ranked/duels/{id}`, `POST …/next`, `POST …/answers` ; `GET /api/v1/me/ranked` et `/duels` ; `GET /api/v1/ranked/ladders/{subject}`. |
 
 ### Module `notification` (en place, phase 3 ter)
 
