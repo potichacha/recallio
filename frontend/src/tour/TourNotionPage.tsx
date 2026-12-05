@@ -1,6 +1,7 @@
 import { ArrowLeft, ArrowRight } from '@phosphor-icons/react'
 import { ErrorState } from '../components/states/ErrorState'
 import { LoadingState } from '../components/states/LoadingState'
+import { NotFoundState } from '../components/states/NotFoundState'
 import { useEffect } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { ApiError } from '../api/errors'
@@ -57,23 +58,26 @@ export function TourNotionPage() {
   if (pages.isError) {
     // Une page introuvable n'est pas une panne : rien à réessayer, seulement le sommaire.
     const notFound = pages.error instanceof ApiError && pages.error.status === 404
-    return (
-      <section className="flex flex-col gap-3">
-        {notFound ? (
-          <h1 className="text-2xl font-bold">Page introuvable</h1>
-        ) : (
-          <ErrorState
-            message="Impossible de charger la page."
-            onRetry={() => void pages.refetch()}
-          />
-        )}
-        <Link to={tourLink} className="text-brand hover:underline">
+    return notFound ? (
+      <MissingPage tourLink={tourLink} />
+    ) : (
+      <section className="flex flex-col gap-4">
+        <ErrorState
+          layout="page"
+          heading="h1"
+          message="Impossible de charger la page."
+          onRetry={() => void pages.refetch()}
+        />
+        <Link
+          to={tourLink}
+          className="self-center font-extrabold text-brand-strong underline underline-offset-2"
+        >
           Retour au sommaire du Tour
         </Link>
       </section>
     )
   }
-  if (!pages.data) return <LoadingState label="Chargement…" />
+  if (!pages.data) return <LoadingState label="Chargement de la leçon…" />
 
   if (inQuestions) {
     return (
@@ -88,16 +92,7 @@ export function TourNotionPage() {
   }
 
   const page = pages.data.pages[pageNumber - 1]
-  if (!page) {
-    return (
-      <section className="flex flex-col gap-3">
-        <h1 className="text-2xl font-bold">Page introuvable</h1>
-        <Link to={tourLink} className="text-brand hover:underline">
-          Retour au sommaire du Tour
-        </Link>
-      </section>
-    )
-  }
+  if (!page) return <MissingPage tourLink={tourLink} />
 
   const steps = outline.data ? tourSteps(outline.data) : []
   const around = neighbours(steps, { notion, page: pageNumber })
@@ -197,6 +192,17 @@ export function TourNotionPage() {
 const GATE = 'flex flex-col items-start gap-3 rounded-2xl bg-surface-muted p-4.5'
 
 /** Note la page ouverte par un utilisateur connecté : le sommaire lui proposera d'y reprendre (ADR 0037). */
+/** Une notion ou une page qui n'est pas dans le Tour : pas une panne, rien à réessayer, seulement le sommaire. */
+function MissingPage({ tourLink }: { tourLink: string }) {
+  return (
+    <NotFoundState
+      title="Page introuvable"
+      text="Cette page n’est pas dans le Tour de ce sujet."
+      back={{ to: tourLink, label: 'Retour au sommaire du Tour' }}
+    />
+  )
+}
+
 function useRememberPage(subject: string, notion: string, page: number, enabled: boolean) {
   const { mutate } = useSaveTourLastPage(subject)
   useEffect(() => {

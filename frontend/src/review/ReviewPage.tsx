@@ -90,7 +90,9 @@ function ReviewsHome() {
   const profile = useProfile()
   const asked = searchParams.get('view') === 'catalog'
 
-  if (!asked && profile.isPending) return <LoadingState label="Chargement de tes révisions…" />
+  if (!asked && profile.isPending) {
+    return <LoadingState label="Chargement de tes révisions…" shape="door" />
+  }
   if (!asked && profile.data && profile.data.followedSubjects.length > 0) {
     return <ReviewsOfTheDay />
   }
@@ -98,6 +100,11 @@ function ReviewsHome() {
     <GalleryPage
       title="Révisions"
       intro="Choisis un sujet, puis la durée de ta session."
+      back={
+        asked
+          ? { to: '/review', label: 'Retour aux révisions du jour' }
+          : { to: '/learn', label: 'Retour à Apprendre' }
+      }
       offers={(candidate) => candidate.cardCount > 0}
       linkTo={(candidate) => `/review?subject=${encodeURIComponent(candidate.slug)}`}
     />

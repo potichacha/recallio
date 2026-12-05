@@ -142,7 +142,7 @@ function InterviewDateForm({
           max={max}
           required
           onChange={(event) => setDate(event.target.value)}
-          className="self-start rounded-lg border border-line-strong bg-surface px-3 py-2"
+          className="self-start min-h-11 rounded-xl border-2 border-line-strong bg-surface px-3 py-2"
         />
       </label>
       <div className="flex flex-wrap gap-2">

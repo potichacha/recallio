@@ -52,7 +52,7 @@ describe('JoinPage', () => {
     const session = fakeSession()
     renderAt(`/join/${TOKEN}`, session)
 
-    const prompt = screen.getByRole('heading', { name: 'Connexion requise' }).closest('section')
+    const prompt = screen.getByRole('heading', { name: 'Connexion requise' }).closest('main')
     await userEvent.click(within(prompt!).getByRole('button', { name: 'Se connecter' }))
 
     expect(session.login).toHaveBeenCalledWith(`/join/${TOKEN}`)

@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
 import { Rico, type RicoPose } from '../Rico'
+import { card } from '../ui/card'
+import { heading as headingRecipe } from '../ui/typography'
 
 /** Le disque derrière Rico et ses trois éclats, comme sur la planche `Vide` : un décor, aux couleurs des tokens. */
 function Backdrop() {
@@ -19,23 +21,28 @@ function Backdrop() {
  *
  * @param layout `block` pour une liste vide dans une page ; `page` quand tout l'écran est vide (planche `Vide`,
  *     ADR 0077) : Rico en grand sur son disque, un titre, puis ce que `children` apporte, sur toute la largeur
+ * @param heading le niveau du titre d'un écran vide : `h1` quand l'écran n'a pas d'autre titre (une page introuvable,
+ *     une page réservée aux comptes)
  */
 export function EmptyState({
   title,
   text,
   pose = 'neutral',
   layout = 'block',
+  heading = 'h2',
   children,
 }: {
   title: string
   text?: string
   pose?: RicoPose
   layout?: 'block' | 'page'
+  heading?: 'h1' | 'h2'
   children?: ReactNode
 }) {
   if (layout === 'page') {
+    const Heading = heading
     return (
-      <div className="flex flex-col gap-4">
+      <div className="mx-auto flex w-full max-w-md flex-col gap-4">
         <div className="mt-3 flex flex-col items-center gap-2 text-center">
           <div className="relative flex h-[11.875rem] w-[13.125rem] items-end justify-center pb-3">
             <Backdrop />
@@ -43,7 +50,7 @@ export function EmptyState({
               <Rico pose={pose} size={142} decorative />
             </div>
           </div>
-          <h2 className="text-[1.75rem] leading-[1.1] font-black tracking-[-0.025rem]">{title}</h2>
+          <Heading className={headingRecipe()}>{title}</Heading>
           {text && (
             <p className="max-w-[18.75rem] text-[0.9375rem] leading-[1.4] font-bold text-ink-muted">
               {text}
@@ -55,11 +62,11 @@ export function EmptyState({
     )
   }
   return (
-    <div className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-4 shadow-sm">
+    <div className={`flex items-center gap-3.5 ${card()}`}>
       <Rico pose={pose} size={64} decorative />
-      <div className="flex flex-1 flex-col items-start gap-2">
-        <p className="font-bold">{title}</p>
-        {text && <p className="text-sm text-ink-muted">{text}</p>}
+      <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
+        <p className="font-black">{title}</p>
+        {text && <p className="text-sm font-bold text-ink-muted">{text}</p>}
         {children}
       </div>
     </div>

@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render } from '@testing-library/react'
-import { createMemoryRouter, RouterProvider } from 'react-router'
+import { createMemoryRouter, matchRoutes, RouterProvider, type To } from 'react-router'
 import { vi } from 'vitest'
 import { SessionContext, type Session } from '../auth/session'
 import { routes } from '../routes'
+import { trackPageLoad } from './pageLoads'
 
 /** Session factice : anonyme par défaut, avec des fonctions espionnes pour login et logout. */
 export function fakeSession(overrides: Partial<Session> = {}): Session {
@@ -16,10 +17,32 @@ export function fakeSession(overrides: Partial<Session> = {}): Session {
   }
 }
 
+/**
+ * Charge dès maintenant le code des pages de cette adresse, et le déclare aux attentes des tests (pageLoads.ts) : le
+ * premier test d'un fichier n'a plus à payer, sur le délai de son premier `findBy`, le temps que Vitest met à
+ * transformer la page. Le routeur demande le même module de son côté : il le reçoit au même moment.
+ */
+function preloadPages(location: To) {
+  const matches = matchRoutes(routes, location) ?? []
+  for (const { route } of matches) {
+    if (typeof route.lazy === 'function') trackPageLoad(route.lazy())
+  }
+  // L'accueil charge à la demande sa page publique ou son tableau de bord (src/pages/HomePage.tsx).
+  if (matches.some(({ route }) => route.index)) {
+    trackPageLoad(import('../pages/LandingPage'))
+    trackPageLoad(import('../dashboard/DashboardPage'))
+  }
+}
+
 /** Affiche l'application complète (routes et layout) à l'URL donnée, avec un cache de requêtes neuf. */
 export function renderAt(path: string, session: Session = fakeSession()) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  preloadPages(path)
   const router = createMemoryRouter(routes, { initialEntries: [path] })
+  // Une page ouverte pendant le test (un lien, une redirection) se charge de la même façon.
+  router.subscribe(({ navigation }) => {
+    if (navigation.state === 'loading') preloadPages(navigation.location)
+  })
   render(
     <SessionContext.Provider value={session}>
       <QueryClientProvider client={queryClient}>

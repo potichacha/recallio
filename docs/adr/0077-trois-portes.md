@@ -256,3 +256,44 @@ cette étape porte sur l'exercice de code, d'après la planche `Exercice`, et su
   marque « ici » dans le code, les tests ne donnant pas de ligne ; le nom du test tel qu'il est écrit dans le code, pas
   une phrase ; pas de titre d'exercice, une carte n'en ayant pas ; l'en-tête reste celui de la session (la croix et
   l'objectif du jour).
+
+## Note du 2026-12-05 : la finition (étape 12)
+
+Un audit de chaque route, en visiteur et connecté, à 390 px en clair et en sombre, à 1440 px en clair et en sombre, et à
+320 px, avec axe-core et la mesure du défilement latéral ; puis les corrections. Ni règle métier, ni route, ni texte
+légal, ni dépendance : le front, ses parcours et `docs/accessibilite.md`.
+
+- **Les écrans d'avant la refonte prennent les recettes** (`components/ui/`) sans changer ce qu'ils font : le
+  catalogue, un sujet, un thème, la leçon du cours, le cours, le sommaire du Tour, les Tours, les révisions par sujet,
+  l'entraînement d'une notion, le carnet d'erreurs, l'examen blanc, le défi du jour, les groupes, un défi de groupe,
+  le profil, le profil public, les pages des admins et les pages légales. Un seul en-tête pour tous
+  (`PageHeader` : le retour en chevron, un surtitre, le titre) ; les cartes en relief ; les titres de section, les
+  champs et les pastilles des maquettes ; les boutons écrits à la main passent par `button()`.
+- **L'essai sans compte** (`/try/<sujet>`) est l'écran des questions d'une leçon : sans la navigation sur un téléphone,
+  une croix, une progression en segments, une question à la fois, et le verdict dans le panneau du bas. La question
+  posée sur la page publique ne mène plus dans l'ancien habillage.
+- **Les états** : un écran qui a échoué en entier est celui de la planche `Erreur` (Rico surpris, « Ça n’a pas
+  chargé », « Réessayer », le retour à l'accueil), comme le filet d'erreur d'une page ; un écran dont le sujet n'existe
+  pas (un sujet, un thème, une notion, un groupe, un défi, une invitation, un lot, un profil, une adresse) a le sien,
+  avec Rico, son seul titre et un lien pour repartir (`NotFoundState`), comme « Connexion requise » ; le bandeau hors
+  ligne est la bande sombre de la planche `Chargement` ; les silhouettes prennent la forme d'une porte, d'une liste ou
+  de l'accueil.
+- **Un refus du serveur n'est plus redemandé** (`api/queryClient.ts`) : une page introuvable (404) ou refusée (403)
+  attendait sept secondes derrière sa silhouette, le temps de trois essais perdus d'avance. Une panne se réessaie
+  toujours.
+- **Les sujets d'une partie à code portent leur titre**, lu dans le catalogue : le serveur n'en donne que
+  l'identifiant, qui ne s'affiche plus (« java et go »). Un sujet que le catalogue ne montre pas à ce joueur est
+  compté, pas nommé ; rien ne s'écrit tant que le catalogue charge.
+- **L'accessibilité** : un bloc de code, l'éditeur et un tableau qui défilent de côté prennent le focus ; les liens
+  d'une liste dans un texte sont soulignés ; chaque écran a un seul titre de niveau 1, donc un titre d'onglet ; plus
+  aucun défilement latéral à 320 px.
+- **Contrôlé en CI** : `accessibility.spec.ts` ouvre toutes les routes (un visiteur, un utilisateur connecté, un
+  admin, dans les deux thèmes), et échoue si une route de `routes.tsx` n'est ni ouverte ni exclue avec sa raison ; un
+  seul `h1`, un titre d'onglet et aucun défilement latéral à 320 px sur chacune ; une question jouée au clavier seul.
+  `speed.spec.ts` mesure aussi `/play/join` et `/friends/invite`.
+- **Les tests du front** : le premier test d'un fichier payait, sur le délai de sa première attente, le temps que
+  Vitest met à transformer le code d'une page chargée à la demande. `renderAt` déclare désormais les pages qu'il
+  charge, et une attente ne commence qu'une fois leur code arrivé (`src/test/pageLoads.ts`).
+- **Laissé tel quel** : les tableaux de la politique de confidentialité défilent de côté sur un téléphone, comme
+  l'ADR 0074 l'a voulu ; le graphe des « jours qui viennent » attend toujours sa route ; les écrans du classé sont
+  réécrits par l'étape 14.

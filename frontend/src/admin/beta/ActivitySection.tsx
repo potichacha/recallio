@@ -70,7 +70,7 @@ export function ActivitySection({ days }: { days: BetaDay[] }) {
           text={`« ${series.label} » : une barre par jour s’affichera ici dès le premier.`}
         />
       ) : (
-        <div className="rounded-2xl border border-line bg-surface p-4 shadow-sm">
+        <div className="rounded-2xl bg-surface p-4 shadow-relief">
           <DayBars
             title={`${series.label}, par jour`}
             description={describe(points)}

@@ -105,12 +105,14 @@ export function ReviewsOfTheDay() {
   if (stats.isError) {
     return (
       <ErrorState
+        layout="page"
+        heading="h1"
         message="Impossible de charger tes révisions."
         onRetry={() => void stats.refetch()}
       />
     )
   }
-  if (!stats.data) return <LoadingState label="Chargement de tes révisions…" />
+  if (!stats.data) return <LoadingState label="Chargement de tes révisions…" shape="door" />
 
   const due = stats.data.overall.dueNow
   const fresh = stats.data.subjects.reduce((sum, subject) => sum + subject.newToday, 0)

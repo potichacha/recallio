@@ -20,3 +20,8 @@ const HEADINGS: Record<HeadingSize, string> = {
 export function heading({ size = 'lg' }: { size?: HeadingSize } = {}): string {
   return HEADINGS[size]
 }
+
+/** La phrase sous le titre d'un écran : ce qu'on y fait, en une ou deux lignes. */
+export function lead(): string {
+  return 'text-[0.9375rem] leading-[1.4] font-bold'
+}

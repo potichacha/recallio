@@ -12,6 +12,11 @@ import {
 } from '../api/reports'
 import { REPORT_REASON_LABELS } from '../components/reportReasons'
 import { tourPath } from '../tour/tourSteps'
+import { AdminsOnly } from './AdminsOnly'
+import { PageHeader } from '../components/ui/PageHeader'
+import { chip } from '../components/ui/chip'
+import { button } from '../components/ui/button'
+import { EmptyState } from '../components/states/EmptyState'
 
 const DATE = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -26,7 +31,7 @@ export function ContentReportsPage() {
   const reports = useContentReports(status, page)
 
   if (profile.data && !profile.data.roles.includes('admin')) {
-    return <p role="alert">Cette page est réservée aux admins.</p>
+    return <AdminsOnly message="Cette page est réservée aux admins." />
   }
   const choose = (next: ReportStatus) => {
     setStatus(next)
@@ -35,7 +40,11 @@ export function ContentReportsPage() {
 
   return (
     <section className="flex flex-col gap-4">
-      <h1 className="text-2xl font-bold">Signalements</h1>
+      <PageHeader
+        title="Signalements"
+        eyebrow="Administration"
+        back={{ to: '/profile', label: 'Retour au profil' }}
+      />
       <div role="group" aria-label="Signalements à afficher" className="flex gap-2">
         {(['OPEN', 'RESOLVED'] as const).map((option) => (
           <button
@@ -43,15 +52,13 @@ export function ContentReportsPage() {
             type="button"
             aria-pressed={status === option}
             onClick={() => choose(option)}
-            className={`rounded-lg px-3 py-1.5 text-sm font-medium ${
-              status === option ? 'bg-brand text-on-brand' : 'bg-surface text-ink-soft shadow-sm'
-            }`}
+            className={chip({ selected: status === option })}
           >
             {option === 'OPEN' ? 'À traiter' : 'Traités'}
           </button>
         ))}
       </div>
-      {reports.isPending && <LoadingState label="Chargement des signalements…" />}
+      {reports.isPending && <LoadingState label="Chargement des signalements…" shape="rows" />}
       {reports.isError && (
         <ErrorState
           message="Impossible de charger les signalements."
@@ -60,9 +67,19 @@ export function ContentReportsPage() {
       )}
       {reports.data && (
         <>
-          <p className="text-sm text-ink-muted">
-            {reports.data.totalItems} signalement{reports.data.totalItems > 1 ? 's' : ''}
-          </p>
+          {reports.data.totalItems === 0 ? (
+            <EmptyState
+              pose={status === 'OPEN' ? 'cheering' : 'neutral'}
+              title={
+                status === 'OPEN' ? 'Aucun signalement à traiter.' : 'Aucun signalement traité.'
+              }
+              text="Une erreur signalée sur une carte ou sur une page du Tour arrive ici, avec ce qu’en dit la personne."
+            />
+          ) : (
+            <p className="text-sm font-bold text-ink-muted">
+              {reports.data.totalItems} signalement{reports.data.totalItems > 1 ? 's' : ''}
+            </p>
+          )}
           <ul className="flex flex-col gap-3">
             {reports.data.items.map((report) => (
               <ReportItem key={report.id} report={report} />
@@ -94,7 +111,7 @@ export function ContentReportsPage() {
 function ReportItem({ report }: { report: AdminContentReport }) {
   const resolve = useResolveReport()
   return (
-    <li className="flex flex-col gap-2 rounded-xl bg-surface p-4 shadow-sm">
+    <li className="flex flex-col gap-2 rounded-2xl bg-surface p-4 shadow-relief">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <span className="font-medium">{REPORT_REASON_LABELS[report.reason]}</span>
         <span className="text-xs text-ink-muted">{DATE.format(new Date(report.createdAt))}</span>
@@ -127,7 +144,7 @@ function ReportItem({ report }: { report: AdminContentReport }) {
             type="button"
             disabled={resolve.isPending}
             onClick={() => resolve.mutate({ id: report.id, resolution: 'REJECTED' })}
-            className="rounded-lg border border-line-strong px-3 py-1.5 text-sm font-medium text-ink-soft hover:bg-surface-muted disabled:opacity-50"
+            className={button({ variant: 'secondary', size: 'sm' })}
           >
             Rejeté
           </button>

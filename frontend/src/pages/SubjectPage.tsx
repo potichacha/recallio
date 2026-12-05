@@ -1,4 +1,5 @@
 import { ErrorState } from '../components/states/ErrorState'
+import { NotFoundState } from '../components/states/NotFoundState'
 import { Link, useParams } from 'react-router'
 import { useSubject, useSubjectThemes } from '../api/content'
 import { ApiError } from '../api/errors'
@@ -6,6 +7,7 @@ import { useTour } from '../api/tour'
 import { DraftBadge } from '../components/DraftBadge'
 import { categoryLabel } from '../components/subjectCategories'
 import { button } from '../components/ui/button'
+import { PageHeader } from '../components/ui/PageHeader'
 
 /**
  * Un sujet : ses thèmes (les chapitres de son document), dans l'ordre du document, et son Tour s'il en a un
@@ -20,33 +22,27 @@ export function SubjectPage() {
 
   if (subject.error instanceof ApiError && subject.error.status === 404) {
     return (
-      <section className="flex flex-col gap-3">
-        <h1 className="text-2xl font-bold">Sujet introuvable</h1>
-        <Link to="/subjects" className="text-brand hover:underline">
-          Retour aux sujets
-        </Link>
-      </section>
+      <NotFoundState
+        title="Sujet introuvable"
+        text="Ce sujet n’existe pas, ou n’est pas encore publié."
+        back={{ to: '/subjects', label: 'Retour aux sujets' }}
+      />
     )
   }
 
   return (
     <section className="flex flex-col gap-4">
-      <Link to="/subjects" className="text-sm text-brand hover:underline">
-        ← Tous les sujets
-      </Link>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-col">
-          {subject.data && (
-            <span className="text-sm font-medium text-brand">
-              {categoryLabel(subject.data.category)}
-            </span>
-          )}
-          <h1 className="flex items-center gap-2 text-2xl font-bold">
+      <PageHeader
+        back={{ to: '/subjects', label: 'Tous les sujets' }}
+        eyebrow={subject.data ? categoryLabel(subject.data.category) : undefined}
+        title={
+          <span className="flex flex-wrap items-center gap-2">
             {subject.data?.title ?? 'Chargement…'}
             {subject.data?.status === 'DRAFT' && <DraftBadge />}
-          </h1>
-        </div>
-        <div className="flex flex-wrap gap-2">
+          </span>
+        }
+      >
+        <div className="flex flex-wrap gap-2 pt-1">
           {hasTour && (
             <Link
               to={`/subjects/${encodeURIComponent(slug)}/tour`}
@@ -68,7 +64,7 @@ export function SubjectPage() {
             Réviser ce sujet
           </Link>
         </div>
-      </div>
+      </PageHeader>
       {themes.isError && (
         <ErrorState
           message="Impossible de charger les thèmes."
@@ -81,10 +77,10 @@ export function SubjectPage() {
             <li key={theme.id}>
               <Link
                 to={`/themes/${theme.slug}`}
-                className="flex h-full flex-col gap-1 rounded-xl border border-line bg-surface p-4 shadow-sm hover:border-brand-line"
+                className="flex h-full flex-col gap-1 rounded-2xl bg-surface p-4 shadow-relief hover:bg-surface-muted"
               >
-                <span className="font-semibold">{theme.title}</span>
-                <span className="text-sm text-ink-muted">
+                <span className="font-black">{theme.title}</span>
+                <span className="text-sm font-bold text-ink-muted">
                   {theme.cardCount} carte{theme.cardCount > 1 ? 's' : ''}
                 </span>
               </Link>

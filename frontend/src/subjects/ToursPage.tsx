@@ -6,6 +6,7 @@ export function ToursPage() {
     <GalleryPage
       title="Le Tour"
       intro="Apprends un langage pas à pas, en codant à chaque page."
+      back={{ to: '/learn', label: 'Retour à Apprendre' }}
       offers={(subject) => subject.hasTour}
       linkTo={(subject) => `/subjects/${encodeURIComponent(subject.slug)}/tour`}
     />

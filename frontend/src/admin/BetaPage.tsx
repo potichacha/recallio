@@ -10,6 +10,9 @@ import { FeaturesSection } from './beta/FeaturesSection'
 import { formatDay, formatNumber } from './beta/format'
 import { SubjectsSection } from './beta/SubjectsSection'
 import { TourSection } from './beta/TourSection'
+import { heading, lead } from '../components/ui/typography'
+import { AdminsOnly } from './AdminsOnly'
+import { PageHeader } from '../components/ui/PageHeader'
 
 /**
  * La page « Bêta » des admins (ADR 0076) : ce que font les testeurs sur les trente derniers jours, en agrégé. Des
@@ -20,14 +23,17 @@ export function BetaPage() {
   const report = useBetaReport()
 
   if (report.error instanceof ApiError && report.error.status === 403) {
-    return <p role="alert">Cette page est réservée aux administrateurs.</p>
+    return <AdminsOnly />
   }
 
   return (
     <div className="flex flex-col gap-8">
-      <header className="flex flex-col gap-2">
-        <h1 className="text-2xl font-bold">Bêta</h1>
-        <p className="text-ink-muted">
+      <PageHeader
+        title="Bêta"
+        eyebrow="Administration"
+        back={{ to: '/profile', label: 'Retour au profil' }}
+      >
+        <p className={`${lead()} text-ink-muted`}>
           Ce que font les testeurs, en chiffres d’ensemble : des comptes et des parts, jamais une
           personne. Combien reviennent, et où l’on perd les visiteurs, c’est sur{' '}
           <Link to="/admin/retention" className={TEXT_LINK}>
@@ -35,7 +41,7 @@ export function BetaPage() {
           </Link>
           .
         </p>
-      </header>
+      </PageHeader>
       {report.isError ? (
         <ErrorState
           message="Impossible de charger les chiffres de la bêta."
@@ -46,7 +52,10 @@ export function BetaPage() {
       ) : (
         <BetaContent report={report.data} />
       )}
-      <Link to="/profile" className="self-start text-sm text-brand hover:underline">
+      <Link
+        to="/profile"
+        className="self-start text-sm font-extrabold text-brand-strong underline underline-offset-2"
+      >
         Retour au profil
       </Link>
     </div>
@@ -67,7 +76,7 @@ function BetaContent({ report }: { report: BetaReport }) {
   return (
     <>
       <section aria-labelledby="beta-figures" className="flex flex-col gap-3">
-        <h2 id="beta-figures" className="text-xl font-semibold">
+        <h2 id="beta-figures" className={heading({ size: 'md' })}>
           Les trente derniers jours
         </h2>
         <p className="text-sm text-ink-muted">
@@ -80,7 +89,7 @@ function BetaContent({ report }: { report: BetaReport }) {
           {figures.map(({ label, value }) => (
             <div
               key={label}
-              className="flex flex-col justify-between gap-1 rounded-xl bg-surface p-4 shadow-sm"
+              className="flex flex-col justify-between gap-1 rounded-2xl bg-surface p-4 shadow-relief"
             >
               <dt className="text-sm font-medium text-ink-muted">{label}</dt>
               <dd className="text-2xl font-bold tabular-nums">{formatNumber(value)}</dd>

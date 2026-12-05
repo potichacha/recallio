@@ -1,6 +1,8 @@
 import { ErrorState } from '../components/states/ErrorState'
+import { LoadingState } from '../components/states/LoadingState'
+import { NotFoundState } from '../components/states/NotFoundState'
 import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { useNavigate, useParams } from 'react-router'
 import { ApiError } from '../api/errors'
 import {
   useDeleteGroup,
@@ -10,11 +12,13 @@ import {
   type Group,
   type GroupMember,
 } from '../api/groups'
+import { PageHeader } from '../components/ui/PageHeader'
 import { ChallengesPanel } from './ChallengesPanel'
 import { GroupSettingsPanel } from './GroupSettingsPanel'
 import { InvitationPanel } from './InvitationPanel'
 import { LeaderboardPanel } from './LeaderboardPanel'
 import { LivePanel } from './LivePanel'
+import { heading } from '../components/ui/typography'
 
 /**
  * Un groupe : ses réglages et ses membres. Le créateur les gère, invite et peut supprimer le groupe ; un membre peut le
@@ -26,21 +30,22 @@ export function GroupPage() {
 
   if (group.error instanceof ApiError && group.error.status === 404) {
     return (
-      <section className="flex flex-col gap-3">
-        <h1 className="text-2xl font-bold">Groupe introuvable</h1>
-        <Link to="/groups" className="text-brand hover:underline">
-          Retour à mes groupes
-        </Link>
-      </section>
+      <NotFoundState
+        title="Groupe introuvable"
+        text="Ce groupe n’existe plus, ou tu n’en fais pas partie."
+        back={{ to: '/groups', label: 'Retour à mes groupes' }}
+      />
     )
   }
 
   return (
     <section className="flex flex-col gap-4">
-      <Link to="/groups" className="text-sm text-brand hover:underline">
-        ← Mes groupes
-      </Link>
-      <h1 className="text-2xl font-bold">{group.data?.name ?? 'Chargement…'}</h1>
+      <PageHeader
+        back={{ to: '/groups', label: 'Mes groupes' }}
+        eyebrow="Groupe"
+        title={group.data?.name ?? 'Chargement…'}
+      />
+      {group.isPending && <LoadingState label="Chargement du groupe…" shape="rows" />}
       {group.isError && (
         <ErrorState
           message="Impossible de charger le groupe."
@@ -75,14 +80,14 @@ function MemberList({ group }: { group: Group }) {
 
   return (
     <section aria-labelledby="members-title" className="flex flex-col gap-2">
-      <h2 id="members-title" className="text-lg font-semibold">
+      <h2 id="members-title" className={heading({ size: 'md' })}>
         Membres ({group.members.length})
       </h2>
       <ul className="flex flex-col gap-2">
         {group.members.map((member) => (
           <li
             key={member.userId}
-            className="flex items-center justify-between gap-3 rounded-xl bg-surface p-3 shadow-sm"
+            className="flex items-center justify-between gap-3 rounded-2xl bg-surface p-3 shadow-relief"
           >
             <span>
               {member.displayName}
@@ -103,7 +108,11 @@ function MemberList({ group }: { group: Group }) {
           </li>
         ))}
       </ul>
-      {remove.isError && <p role="alert">Le membre n'a pas pu être retiré.</p>}
+      {remove.isError && (
+        <p role="alert" className="text-sm font-bold text-danger-strong">
+          Le membre n'a pas pu être retiré.
+        </p>
+      )}
     </section>
   )
 }
@@ -131,7 +140,11 @@ function LeaveGroup({ groupId }: { groupId: string }) {
       >
         Quitter le groupe
       </button>
-      {leave.isError && <p role="alert">Tu n’as pas pu quitter le groupe.</p>}
+      {leave.isError && (
+        <p role="alert" className="text-sm font-bold text-danger-strong">
+          Tu n’as pas pu quitter le groupe.
+        </p>
+      )}
     </div>
   )
 }
@@ -172,7 +185,11 @@ function DeleteGroup({ groupId }: { groupId: string }) {
           Supprimer le groupe
         </button>
       )}
-      {remove.isError && <p role="alert">Le groupe n'a pas pu être supprimé.</p>}
+      {remove.isError && (
+        <p role="alert" className="text-sm font-bold text-danger-strong">
+          Le groupe n'a pas pu être supprimé.
+        </p>
+      )}
     </div>
   )
 }

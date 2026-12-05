@@ -179,7 +179,7 @@ describe('the pages that open on the subjects (ADR 0052)', () => {
       'href',
       '/subjects/java/course/expressions',
     )
-    expect(await screen.findByRole('link', { name: '← Le cours de Java' })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: 'Le cours de Java' })).toHaveAttribute(
       'href',
       '/subjects/java/course',
     )

@@ -5,6 +5,7 @@ import type { Profile } from '../api/profile'
 import { useSession } from '../auth/session'
 import { TEXT_LINK } from '../legal/textLink'
 import { button } from './ui/button'
+import { heading } from './ui/typography'
 
 /**
  * Les droits de l'utilisateur sur ses données (ADR 0056) : les télécharger, et supprimer son compte. La suppression
@@ -28,7 +29,7 @@ export function AccountDataSection({ profile }: { profile: Profile }) {
 
   return (
     <section aria-labelledby="account-data-title" className="flex max-w-md flex-col gap-4">
-      <h2 id="account-data-title" className="text-lg font-semibold">
+      <h2 id="account-data-title" className={heading({ size: 'md' })}>
         Mes données
       </h2>
       <p className="text-sm text-ink-muted">
@@ -48,7 +49,11 @@ export function AccountDataSection({ profile }: { profile: Profile }) {
       >
         Télécharger mes données
       </button>
-      {exportData.isError && <p role="alert">Le téléchargement a échoué. Réessaie.</p>}
+      {exportData.isError && (
+        <p role="alert" className="text-sm font-bold text-danger-strong">
+          Le téléchargement a échoué. Réessaie.
+        </p>
+      )}
 
       {!deleting ? (
         <button
@@ -77,7 +82,7 @@ export function AccountDataSection({ profile }: { profile: Profile }) {
             value={confirmation}
             onChange={(event) => setConfirmation(event.target.value)}
             autoComplete="off"
-            className="w-full rounded-lg border border-line-strong bg-surface px-3 py-2"
+            className="w-full min-h-11 rounded-xl border-2 border-line-strong bg-surface px-3 py-2"
           />
           <div className="flex flex-wrap gap-3">
             <button
@@ -99,7 +104,9 @@ export function AccountDataSection({ profile }: { profile: Profile }) {
             </button>
           </div>
           {deleteAccount.isError && (
-            <p role="alert">La suppression a échoué : rien n'a été effacé. Réessaie.</p>
+            <p role="alert" className="text-sm font-bold text-danger-strong">
+              La suppression a échoué : rien n'a été effacé. Réessaie.
+            </p>
           )}
         </form>
       )}

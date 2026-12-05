@@ -1,4 +1,6 @@
-import { Link, Navigate } from 'react-router'
+import { Navigate } from 'react-router'
+import { LoadingState } from '../components/states/LoadingState'
+import { NotFoundState } from '../components/states/NotFoundState'
 import { useSession } from '../auth/session'
 
 /** Retour du fournisseur d'identité : la bibliothèque OIDC échange le code, puis on rouvre la page demandée. */
@@ -10,14 +12,12 @@ export function AuthCallbackPage() {
   }
   if (session.status === 'anonymous') {
     return (
-      <section className="flex flex-col gap-3">
-        <h1 className="text-2xl font-bold">Connexion impossible</h1>
-        {session.error && <p className="text-ink-muted">{session.error}</p>}
-        <Link to="/" className="text-brand hover:underline">
-          Retour à l'accueil
-        </Link>
-      </section>
+      <NotFoundState
+        title="Connexion impossible"
+        text={session.error ?? 'La connexion n’a pas abouti. Tu peux réessayer depuis l’accueil.'}
+        back={{ to: '/', label: 'Retour à l’accueil' }}
+      />
     )
   }
-  return <p>Connexion…</p>
+  return <LoadingState label="Connexion…" />
 }

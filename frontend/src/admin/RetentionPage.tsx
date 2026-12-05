@@ -4,6 +4,9 @@ import { Link } from 'react-router'
 import { ApiError } from '../api/errors'
 import { useRetention } from '../api/retention'
 import { FunnelSection } from './FunnelSection'
+import { heading } from '../components/ui/typography'
+import { AdminsOnly } from './AdminsOnly'
+import { PageHeader } from '../components/ui/PageHeader'
 
 const plural = (count: number, word: string) => `${count} ${word}${count > 1 ? 's' : ''}`
 
@@ -16,20 +19,27 @@ export function RetentionPage() {
   const retention = useRetention()
 
   if (retention.error instanceof ApiError && retention.error.status === 403) {
-    return <p role="alert">Cette page est réservée aux administrateurs.</p>
+    return <AdminsOnly />
   }
 
   return (
     <div className="flex flex-col gap-8">
-      <h1 className="text-2xl font-bold">Rétention et parcours</h1>
+      <PageHeader
+        title="Rétention et parcours"
+        eyebrow="Administration"
+        back={{ to: '/profile', label: 'Retour au profil' }}
+      />
       <section aria-labelledby="retention-title" className="flex flex-col gap-3">
-        <h2 id="retention-title" className="text-xl font-semibold">
+        <h2 id="retention-title" className={heading({ size: 'md' })}>
           Rétention
         </h2>
         <RetentionContent retention={retention} />
       </section>
       <FunnelSection />
-      <Link to="/profile" className="self-start text-sm text-brand hover:underline">
+      <Link
+        to="/profile"
+        className="self-start text-sm font-extrabold text-brand-strong underline underline-offset-2"
+      >
         Retour au profil
       </Link>
     </div>
@@ -56,7 +66,10 @@ function RetentionContent({ retention }: { retention: ReturnType<typeof useReten
       </p>
       <dl className="grid grid-cols-3 gap-3">
         {days.map((day) => (
-          <div key={day.day} className="flex flex-col gap-1 rounded-xl bg-surface p-4 shadow-sm">
+          <div
+            key={day.day}
+            className="flex flex-col gap-1 rounded-2xl bg-surface p-4 shadow-relief"
+          >
             <dt className="text-sm font-medium text-ink-muted">J{day.day}</dt>
             <dd className="text-2xl font-bold">{day.eligible > 0 ? `${day.percent} %` : '–'}</dd>
             <dd className="text-xs text-ink-muted">

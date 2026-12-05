@@ -106,7 +106,9 @@ export default function CodeEditor({ label, value, readOnly = false, onChange }:
           theme,
           highlight,
           editable.current.of(editability(initial.current.readOnly)),
-          EditorView.contentAttributes.of({ 'aria-label': label }),
+          // `tabindex` : la zone du code prend le focus même en lecture seule, où elle n'est plus éditable. Un
+          // programme trop large défile de côté : sans focus, le clavier ne le parcourt pas (WCAG 2.1.1).
+          EditorView.contentAttributes.of({ 'aria-label': label, tabindex: '0' }),
           EditorView.updateListener.of((update) => {
             if (update.docChanged) changed.current?.(update.state.doc.toString())
           }),

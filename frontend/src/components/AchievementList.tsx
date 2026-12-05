@@ -1,5 +1,6 @@
 import { useAchievements } from '../api/quests'
 import { ACHIEVEMENT_LABELS } from './questLabels'
+import { heading } from './ui/typography'
 
 const DATE = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long' })
 
@@ -10,7 +11,7 @@ export function AchievementList() {
   const unlocked = achievements.data.filter(({ unlockedAt }) => unlockedAt).length
   return (
     <section aria-labelledby="achievements-title" className="flex max-w-2xl flex-col gap-3">
-      <h2 id="achievements-title" className="text-lg font-semibold">
+      <h2 id="achievements-title" className={heading({ size: 'md' })}>
         Mes succès
       </h2>
       <p className="text-sm text-ink-muted">

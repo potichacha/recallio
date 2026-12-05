@@ -6,6 +6,7 @@ import {
 } from '../../api/accessCodes'
 import { ApiError } from '../../api/errors'
 import { button } from '../../components/ui/button'
+import { heading } from '../../components/ui/typography'
 
 /** Les bornes du serveur (ADR 0079), reprises par les champs : le navigateur les vérifie avant l'envoi. */
 const MAX_LABEL_LENGTH = 100
@@ -16,7 +17,7 @@ const DEFAULT_PLUS_DAYS = 30
 
 const FIELD = 'flex flex-col gap-1'
 const LABEL = 'text-sm font-medium'
-const INPUT = 'rounded-lg border border-line-strong bg-surface px-3 py-2'
+const INPUT = 'min-h-11 rounded-xl border-2 border-line-strong bg-surface px-3 py-2'
 
 const NUMBER = new Intl.NumberFormat('fr-FR')
 
@@ -105,9 +106,9 @@ export function NewBatchForm({
     <form
       onSubmit={(event) => void submit(event)}
       aria-labelledby="new-batch-title"
-      className="flex flex-col gap-4 rounded-xl bg-surface p-4 shadow-sm"
+      className="flex flex-col gap-4 rounded-2xl bg-surface p-4 shadow-relief"
     >
-      <h2 id="new-batch-title" className="text-xl font-semibold">
+      <h2 id="new-batch-title" className={heading({ size: 'md' })}>
         Créer un lot
       </h2>
       <div className={FIELD}>
@@ -166,7 +167,11 @@ export function NewBatchForm({
       <button type="submit" disabled={pending} className={`self-start ${button()}`}>
         Créer le lot
       </button>
-      {problem && <p role="alert">{problem}</p>}
+      {problem && (
+        <p role="alert" className="text-sm font-bold text-danger-strong">
+          {problem}
+        </p>
+      )}
     </form>
   )
 }

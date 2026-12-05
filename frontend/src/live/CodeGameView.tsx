@@ -3,7 +3,7 @@ import { useSubjects } from '../api/content'
 import type { LiveGame } from '../api/live'
 import { useLayoutMode } from '../components/layoutMode'
 import { LoadingState } from '../components/states/LoadingState'
-import { DEFAULT_QUESTION_SECONDS } from '../play/codeGameSettings'
+import { DEFAULT_QUESTION_SECONDS, subjectTitles } from '../play/codeGameSettings'
 import { CodeGameLobby } from './CodeGameLobby'
 import { CodeGameResults } from './CodeGameResults'
 import { HostRound } from './HostRound'
@@ -28,8 +28,10 @@ export function CodeGameView({ game, viewer }: { game: LiveGame; viewer: Viewer 
 
   if (viewer.pending) return <LoadingState label="Connexion à la partie…" />
 
+  // Le serveur ne donne que l'identifiant d'un sujet (« java ») : sans son titre au catalogue, qui charge encore ou ne
+  // montre pas un brouillon à ce joueur, la ligne au-dessus de la question s'en passe.
   const subjectTitle = (slug: string) =>
-    subjects.data?.find((subject) => subject.slug === slug)?.title ?? slug
+    subjects.data?.find((subject) => subject.slug === slug)?.title ?? ''
 
   if (game.status === 'LOBBY') return <CodeGameLobby game={game} me={me} />
   if (game.status === 'FINISHED' || !game.round) {
@@ -38,7 +40,7 @@ export function CodeGameView({ game, viewer }: { game: LiveGame; viewer: Viewer 
         game={game}
         me={me}
         guest={viewer.guest}
-        subjectTitle={subjectTitle}
+        subjects={subjectTitles(game.subjects, subjects.data) ?? ''}
         celebrate={watchedLive}
       />
     )

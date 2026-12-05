@@ -10,6 +10,8 @@ import type { Tier } from '../api/ranked'
 import { RankIcon } from '../components/RankIcon'
 import { rankLabel } from '../components/rankLabels'
 import { ShareButton } from '../components/ShareButton'
+import { eyebrow, heading } from '../components/ui/typography'
+import { NotFoundState } from '../components/states/NotFoundState'
 
 const plural = (count: number, one: string, many: string) => `${count} ${count > 1 ? many : one}`
 
@@ -26,9 +28,17 @@ export function PublicProfilePage() {
   if (profile.isError) {
     // Un profil introuvable ou privé n'est pas une panne : rien à réessayer.
     return profile.error instanceof ApiError && profile.error.status === 404 ? (
-      <p role="alert">Ce profil n’existe pas, ou il est privé.</p>
+      <div role="alert">
+        <NotFoundState
+          title="Profil introuvable"
+          text="Ce profil n’existe pas, ou il est privé."
+          back={{ to: '/', label: 'Revenir à l’accueil' }}
+        />
+      </div>
     ) : (
       <ErrorState
+        layout="page"
+        heading="h1"
         message="Impossible de charger ce profil."
         onRetry={() => void profile.refetch()}
       />
@@ -38,8 +48,9 @@ export function PublicProfilePage() {
   return (
     <section className="flex flex-col gap-5">
       <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-bold">{displayName}</h1>
-        <p className="inline-flex flex-wrap items-center gap-1 text-sm text-ink-muted">
+        <p className={`${eyebrow()} text-brand-strong`}>Profil de compétences</p>
+        <h1 className={`${heading()} break-words`}>{displayName}</h1>
+        <p className="inline-flex flex-wrap items-center gap-1 text-sm font-bold text-ink-muted">
           /u/{profile.data.handle} ·
           <Fire weight="fill" aria-hidden className="text-flame" />
           série de {plural(streak, 'jour', 'jours')}
@@ -70,7 +81,7 @@ export function PublicProfilePage() {
       </ul>
       {achievements.length > 0 && (
         <section aria-labelledby="public-achievements-title" className="flex flex-col gap-2">
-          <h2 id="public-achievements-title" className="text-lg font-semibold">
+          <h2 id="public-achievements-title" className={heading({ size: 'md' })}>
             Succès
           </h2>
           <ul className="flex flex-wrap gap-2">
@@ -96,9 +107,9 @@ export function PublicProfilePage() {
 function SubjectSkills({ subject }: { subject: PublicSubject }) {
   const { verified, declared } = subject
   return (
-    <li className="flex flex-col gap-3 rounded-xl bg-surface p-4 shadow-sm">
+    <li className="flex flex-col gap-3 rounded-2xl bg-surface p-4 shadow-relief">
       <div className="flex items-center gap-2">
-        <h2 className="text-lg font-semibold">{subject.title}</h2>
+        <h2 className={heading({ size: 'md' })}>{subject.title}</h2>
         <span className="rounded-full bg-warning-soft px-2 py-0.5 text-xs font-medium text-warning">
           Niveau {subject.level}
         </span>

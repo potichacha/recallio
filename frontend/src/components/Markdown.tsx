@@ -1,4 +1,4 @@
-import ReactMarkdown, { type Options as MarkdownOptions } from 'react-markdown'
+import ReactMarkdown, { type Components, type Options as MarkdownOptions } from 'react-markdown'
 import rehypeHighlight, { type Options } from 'rehype-highlight'
 import { HIGHLIGHT_LANGUAGES } from './highlightLanguages'
 
@@ -19,6 +19,18 @@ const TONES = {
 } as const
 
 /**
+ * Un bloc de code défile de côté quand une ligne dépasse, sur un téléphone surtout : il prend le focus, pour se
+ * parcourir au clavier (WCAG 2.1.1). Sans cela, qui n'a pas de souris ne lit pas la fin de la ligne.
+ */
+const COMPONENTS: Components = {
+  pre: ({ children, className }) => (
+    <pre tabIndex={0} className={className}>
+      {children}
+    </pre>
+  ),
+}
+
+/**
  * Affiche le texte d'une carte (Markdown : gras, code, blocs de code). react-markdown n'interprète pas le HTML brut :
  * aucun risque d'injection de script depuis le contenu.
  *
@@ -36,7 +48,9 @@ export function Markdown({
     <div
       className={`prose max-w-none prose-code:before:content-none prose-code:after:content-none ${TONES[tone]}`}
     >
-      <ReactMarkdown rehypePlugins={REHYPE_PLUGINS}>{children}</ReactMarkdown>
+      <ReactMarkdown rehypePlugins={REHYPE_PLUGINS} components={COMPONENTS}>
+        {children}
+      </ReactMarkdown>
     </div>
   )
 }

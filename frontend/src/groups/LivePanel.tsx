@@ -7,6 +7,7 @@ import { ApiError } from '../api/errors'
 import type { Group } from '../api/groups'
 import { useGroupLiveGame, useGroupLiveResults, useOpenLiveGame } from '../api/live'
 import { button } from '../components/ui/button'
+import { heading } from '../components/ui/typography'
 
 /** La partie live du groupe (ADR 0021) : la rejoindre si elle est ouverte, sinon en lancer une. */
 export function LivePanel({ group }: { group: Group }) {
@@ -18,9 +19,9 @@ export function LivePanel({ group }: { group: Group }) {
   return (
     <section
       aria-labelledby="live-title"
-      className="flex flex-col gap-3 rounded-xl bg-surface p-4 shadow-sm"
+      className="flex flex-col gap-3 rounded-2xl bg-surface p-4 shadow-relief"
     >
-      <h2 id="live-title" className="text-lg font-semibold">
+      <h2 id="live-title" className={heading({ size: 'md' })}>
         Partie live
       </h2>
       {live.isPending && <LoadingState label="Chargement…" shape="line" />}
@@ -112,7 +113,7 @@ function OpenLiveGameForm({
           <select
             value={subject}
             onChange={(event) => setSubject(event.target.value)}
-            className="rounded-lg border border-line-strong px-3 py-2"
+            className="min-h-11 rounded-xl border-2 border-line-strong px-3 py-2"
           >
             {subjects.map((slug) => (
               <option key={slug} value={slug}>
@@ -126,7 +127,7 @@ function OpenLiveGameForm({
         </button>
       </div>
       {open.isError && (
-        <p role="alert">
+        <p role="alert" className="text-sm font-bold text-danger-strong">
           {open.error instanceof ApiError
             ? open.error.message
             : "La partie n'a pas pu être lancée."}

@@ -1,6 +1,7 @@
 import { ErrorState } from '../components/states/ErrorState'
 import { LoadingState } from '../components/states/LoadingState'
 import { useLeaderboard, type Leaderboard, type LeaderboardEntry } from '../api/groups'
+import { heading } from '../components/ui/typography'
 
 // Les dates de la semaine sont des jours calendaires : formatées en UTC, elles ne glissent pas d'un jour.
 const DAY = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' })
@@ -13,9 +14,9 @@ export function LeaderboardPanel({ groupId }: { groupId: string }) {
   return (
     <section
       aria-labelledby="leaderboard-title"
-      className="flex flex-col gap-3 rounded-xl bg-surface p-4 shadow-sm"
+      className="flex flex-col gap-3 rounded-2xl bg-surface p-4 shadow-relief"
     >
-      <h2 id="leaderboard-title" className="text-lg font-semibold">
+      <h2 id="leaderboard-title" className={heading({ size: 'md' })}>
         Classement de la semaine
       </h2>
       {leaderboard.isPending && <LoadingState label="Chargement du classement…" shape="line" />}

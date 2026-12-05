@@ -7,6 +7,7 @@ import { useCreateChallenge, useGroupChallenges, type ChallengeSummary } from '.
 import { ApiError } from '../api/errors'
 import type { Group } from '../api/groups'
 import { button } from '../components/ui/button'
+import { heading } from '../components/ui/typography'
 
 const MIN_CARDS = 3
 const MAX_CARDS = 20
@@ -22,9 +23,9 @@ export function ChallengesPanel({ group }: { group: Group }) {
   return (
     <section
       aria-labelledby="challenges-title"
-      className="flex flex-col gap-3 rounded-xl bg-surface p-4 shadow-sm"
+      className="flex flex-col gap-3 rounded-2xl bg-surface p-4 shadow-relief"
     >
-      <h2 id="challenges-title" className="text-lg font-semibold">
+      <h2 id="challenges-title" className={heading({ size: 'md' })}>
         Défis
       </h2>
       {challenges.isPending && <LoadingState label="Chargement des défis…" shape="line" />}
@@ -105,7 +106,7 @@ function CreateChallengeForm({ groupId }: { groupId: string }) {
           onChange={(event) => setTitle(event.target.value)}
           maxLength={80}
           required
-          className="rounded-lg border border-line-strong px-3 py-2"
+          className="min-h-11 rounded-xl border-2 border-line-strong px-3 py-2"
         />
       </label>
       <div className="flex flex-wrap gap-4">
@@ -132,7 +133,7 @@ function CreateChallengeForm({ groupId }: { groupId: string }) {
         Lancer le défi
       </button>
       {create.isError && (
-        <p role="alert">
+        <p role="alert" className="text-sm font-bold text-danger-strong">
           {create.error instanceof ApiError
             ? create.error.message
             : "Le défi n'a pas pu être lancé."}
@@ -165,7 +166,7 @@ function NumberField({
         required
         value={Number.isNaN(value) ? '' : value}
         onChange={(event) => onChange(event.target.valueAsNumber)}
-        className="w-28 rounded-lg border border-line-strong px-3 py-2"
+        className="w-28 min-h-11 rounded-xl border-2 border-line-strong px-3 py-2"
       />
     </label>
   )

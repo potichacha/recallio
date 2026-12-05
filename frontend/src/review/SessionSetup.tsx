@@ -16,6 +16,8 @@ import {
   type SessionMinutes,
   type SessionSettings,
 } from './sessionSettings'
+import { PageHeader } from '../components/ui/PageHeader'
+import { lead } from '../components/ui/typography'
 
 const DURATIONS: SessionMinutes[] = [...SESSION_MINUTES, null]
 
@@ -58,20 +60,18 @@ export function SessionSetup({
   return (
     <form onSubmit={start} className="flex flex-col gap-6">
       <header className="flex flex-col gap-3">
-        <Link to="/review" className="self-start text-sm text-brand hover:underline">
-          ← Changer de sujet
-        </Link>
-        <div className="flex items-center gap-3">
-          {info && <SubjectLogo subject={info} />}
-          <div className="flex flex-col">
-            <h1 className="text-2xl font-bold">Réviser {info?.title ?? subject}</h1>
-            {counts && (
-              <p className="text-sm text-ink-muted">
-                {counts.counts.dueNow} à revoir · {plural(counts.newToday, 'nouvelle')}
-              </p>
-            )}
-          </div>
-        </div>
+        <PageHeader
+          back={{ to: '/review', label: 'Changer de sujet' }}
+          eyebrow="Révisions"
+          title={`Réviser ${info?.title ?? subject}`}
+          aside={info && <SubjectLogo subject={info} />}
+        >
+          {counts && (
+            <p className={`${lead()} text-ink-muted`}>
+              {counts.counts.dueNow} à revoir · {plural(counts.newToday, 'nouvelle')}
+            </p>
+          )}
+        </PageHeader>
         {mistakeCount > 0 && (
           <Link
             to={mistakesPath(subject)}
@@ -93,7 +93,7 @@ export function SessionSetup({
           </Chip>
         ))}
       </Choices>
-      <button type="submit" className={`self-start ${button()}`}>
+      <button type="submit" className={`sm:self-start ${button({ size: 'lg' })}`}>
         Commencer
       </button>
     </form>

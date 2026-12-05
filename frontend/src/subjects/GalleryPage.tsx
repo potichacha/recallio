@@ -2,6 +2,8 @@ import { ErrorState } from '../components/states/ErrorState'
 import { LoadingState } from '../components/states/LoadingState'
 import type { ReactNode } from 'react'
 import { useCatalogSubjects, type Subject } from '../api/content'
+import { PageHeader } from '../components/ui/PageHeader'
+import { lead } from '../components/ui/typography'
 import { SubjectGallery } from './SubjectGallery'
 import { useIsAdmin } from './useIsAdmin'
 
@@ -12,12 +14,15 @@ import { useIsAdmin } from './useIsAdmin'
 export function GalleryPage({
   title,
   intro,
+  back,
   offers,
   linkTo,
   children,
 }: {
   title: string
   intro: string
+  /** Où mène le chevron de l'en-tête : la porte d'où l'on vient. */
+  back: { to: string; label: string }
   /** Vrai si le sujet a ce que la page propose : des cartes, un Tour... */
   offers: (subject: Subject) => boolean
   linkTo: (subject: Subject) => string
@@ -28,10 +33,9 @@ export function GalleryPage({
 
   return (
     <section className="flex flex-col gap-6">
-      <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-bold">{title}</h1>
-        <p className="text-ink-muted">{intro}</p>
-      </header>
+      <PageHeader title={title} eyebrow="Apprendre" back={back}>
+        <p className={`${lead()} text-ink-muted`}>{intro}</p>
+      </PageHeader>
       {subjects.isPending && <LoadingState label="Chargement des sujets…" shape="tiles" />}
       {subjects.isError && (
         <ErrorState

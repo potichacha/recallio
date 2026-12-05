@@ -74,7 +74,7 @@ test.describe('Mode live', () => {
     const podium = alice.getByRole('region', { name: 'Podium' })
     await expect(podium).toContainText(USERS.alice.displayName)
     await expect(podium).toContainText(USERS.bob.displayName)
-    await alice.getByRole('link', { name: '← Le groupe' }).click()
+    await alice.getByRole('link', { name: 'Le groupe', exact: true }).click()
     const live = alice.getByRole('region', { name: 'Partie live' })
     await expect(live.getByText('Dernières parties')).toBeVisible()
     await expect(live).toContainText(USERS.bob.displayName)

@@ -2,6 +2,7 @@ import { useFunnel, type FunnelStep, type FunnelWeek } from '../api/funnel'
 import { EmptyState } from '../components/states/EmptyState'
 import { ErrorState } from '../components/states/ErrorState'
 import { LoadingState } from '../components/states/LoadingState'
+import { heading } from '../components/ui/typography'
 
 const STEP_LABELS: Record<FunnelStep, string> = {
   VISIT: 'Visites',
@@ -28,7 +29,7 @@ export function FunnelSection() {
 
   return (
     <section aria-labelledby="funnel-title" className="flex flex-col gap-3">
-      <h2 id="funnel-title" className="text-xl font-semibold">
+      <h2 id="funnel-title" className={heading({ size: 'md' })}>
         Parcours des visiteurs
       </h2>
       <p id="funnel-help" className="text-sm text-ink-muted">
@@ -61,7 +62,14 @@ function FunnelContent({ funnel }: { funnel: ReturnType<typeof useFunnel> }) {
     )
   }
   return (
-    <div className="overflow-x-auto rounded-2xl border border-line bg-surface shadow-sm">
+    // `relative` : les textes réservés aux lecteurs d'écran, dans les cellules, restent dans la zone qui défile. Hors
+    // d'elle, ils élargissaient la page, qui défilait de côté à 320 px.
+    <div
+      role="region"
+      aria-labelledby="funnel-title"
+      tabIndex={0}
+      className="relative overflow-x-auto rounded-2xl bg-surface shadow-relief"
+    >
       <table
         aria-labelledby="funnel-title"
         aria-describedby="funnel-help"

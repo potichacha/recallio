@@ -4,6 +4,7 @@ import {
   saveFeedbackSettings,
   type FeedbackSettings,
 } from '../review/feedback'
+import { heading } from './ui/typography'
 
 /** Les retours sensoriels des réponses (ADR 0050), coupés par défaut : on les allume ici, pour cet appareil. */
 export function FeedbackSettingsForm() {
@@ -16,7 +17,7 @@ export function FeedbackSettingsForm() {
 
   return (
     <fieldset className="flex max-w-md flex-col gap-2">
-      <legend className="mb-1 text-lg font-semibold">Sons et vibrations</legend>
+      <legend className={`mb-1 ${heading({ size: 'md' })}`}>Sons et vibrations</legend>
       <p className="text-sm text-ink-muted">
         Un retour à chaque réponse, sur cet appareil : deux notes si elle est juste, une note grave
         sinon.

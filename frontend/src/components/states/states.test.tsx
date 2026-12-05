@@ -1,10 +1,12 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderAt, stubApi, TEST_SUBJECTS } from '../../test/render'
 import { EmptyState } from './EmptyState'
 import { ErrorState } from './ErrorState'
 import { LoadingState } from './LoadingState'
+import { NotFoundState } from './NotFoundState'
 import { OfflineBanner } from './OfflineBanner'
 
 /** Le navigateur se dit en ligne ou hors ligne, puis l'annonce comme il le fait à un changement de réseau. */
@@ -82,5 +84,74 @@ describe('a screen that failed to load (ADR 0058)', () => {
 
     expect(await screen.findByRole('link', { name: /^Java/ })).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+})
+
+describe('a whole screen that failed, is empty or does not exist (ADR 0077)', () => {
+  it('shows a failed screen as the mockup does: its title, the message, the retry and the way home', async () => {
+    const retry = vi.fn()
+    render(
+      <ErrorState
+        layout="page"
+        heading="h1"
+        message="Impossible de charger tes révisions."
+        onRetry={retry}
+      />,
+    )
+
+    const alert = screen.getByRole('alert')
+    expect(
+      within(alert).getByRole('heading', { level: 1, name: 'Ça n’a pas chargé' }),
+    ).toBeVisible()
+    expect(alert).toHaveTextContent('Impossible de charger tes révisions.')
+    await userEvent.click(within(alert).getByRole('button', { name: 'Réessayer' }))
+    expect(retry).toHaveBeenCalledOnce()
+    // Un vrai lien, qui recharge l'application : il marche aussi quand le code d'une page n'a pas chargé.
+    expect(within(alert).getByRole('link', { name: 'Revenir à l’accueil' })).toHaveAttribute(
+      'href',
+      '/',
+    )
+  })
+
+  it('titles a failed block under the title of its page', () => {
+    render(<ErrorState layout="page" message="Impossible de charger le défi." />)
+
+    expect(screen.getByRole('heading', { level: 2, name: 'Ça n’a pas chargé' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).not.toBeInTheDocument()
+  })
+
+  it('gives an empty screen its only title when it has no other', () => {
+    render(<EmptyState layout="page" heading="h1" title="Connexion requise" text="Connecte-toi." />)
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Connexion requise' })).toBeVisible()
+  })
+
+  it('says what is missing, and where to go from there', () => {
+    render(
+      <MemoryRouter>
+        <NotFoundState
+          title="Sujet introuvable"
+          text="Ce sujet n’existe pas."
+          back={{ to: '/subjects', label: 'Retour aux sujets' }}
+        />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Sujet introuvable' })).toBeVisible()
+    expect(screen.getByText('Ce sujet n’existe pas.')).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Retour aux sujets' })).toHaveAttribute(
+      'href',
+      '/subjects',
+    )
+  })
+
+  it('draws a silhouette for each shape of screen, always silent', () => {
+    for (const shape of ['page', 'tiles', 'card', 'line', 'rows', 'door', 'home'] as const) {
+      const { container, unmount } = render(<LoadingState shape={shape} />)
+      const silhouette = container.querySelector('[aria-hidden="true"]')
+      expect(silhouette?.querySelector('.bg-surface-sunken'), shape).not.toBeNull()
+      expect(container.firstChild).toHaveAttribute('aria-busy', 'true')
+      unmount()
+    }
   })
 })

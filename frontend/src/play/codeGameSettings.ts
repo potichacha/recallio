@@ -137,3 +137,28 @@ export function listTitles(titles: string[]): string {
   if (titles.length <= 1) return titles.join('')
   return `${titles.slice(0, -1).join(', ')} et ${titles.at(-1)}`
 }
+
+/** Ce qu'il faut d'un sujet du catalogue pour le nommer. */
+type Titled = { slug: string; title: string }
+
+/**
+ * Les sujets d'une partie, en une phrase : « Java et Go ». Le serveur n'en donne que les identifiants (« java »), qui ne
+ * s'affichent jamais tels quels : les titres viennent du catalogue. Ceux que le catalogue ne montre pas à ce joueur (un
+ * brouillon, dans la partie d'un admin) sont comptés, pas nommés : « Java et un autre sujet », « 2 sujets en
+ * préparation ». Rien tant que le catalogue charge : on n'écrit pas un identifiant en attendant un titre.
+ */
+export function subjectTitles(
+  slugs: string[],
+  catalogue: Titled[] | undefined,
+): string | undefined {
+  if (catalogue === undefined) return undefined
+  const titles = slugs.flatMap(
+    (slug) => catalogue.find((subject) => subject.slug === slug)?.title ?? [],
+  )
+  const unlisted = slugs.length - titles.length
+  if (unlisted === 0) return listTitles(titles)
+  if (titles.length === 0) {
+    return unlisted === 1 ? 'un sujet en préparation' : `${unlisted} sujets en préparation`
+  }
+  return listTitles([...titles, unlisted === 1 ? 'un autre sujet' : `${unlisted} autres sujets`])
+}

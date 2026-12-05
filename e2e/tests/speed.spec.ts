@@ -19,6 +19,12 @@ const NETWORK = {
 const MAX_LCP_MS = 4000
 const MAX_CLS = 0.1
 
+/**
+ * Les pages par lesquelles un visiteur arrive : l'accueil, la porte « Apprendre », l'essai, et les deux qu'un lien reçu
+ * ouvre sans compte, pour rejoindre une partie (ADR 0082) ou ouvrir l'invitation d'un ami (ADR 0081).
+ */
+const PUBLIC_PAGES = ['/', '/learn', '/try/go', '/play/join', '/friends/invite']
+
 type Vitals = { lcp: number; cls: number; transferKb: number; requests: number }
 
 /** Ouvre la page à froid et rend ce que le navigateur a mesuré, une fois la page stable. */
@@ -87,7 +93,7 @@ test.describe('Vitesse (ADR 0058)', () => {
   }) => {
     test.slow()
     const rows: [string, Vitals][] = []
-    for (const path of ['/', '/learn', '/try/go']) {
+    for (const path of PUBLIC_PAGES) {
       rows.push([path, await measure(page, path)])
     }
     publish(rows)

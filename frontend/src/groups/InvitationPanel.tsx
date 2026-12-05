@@ -9,6 +9,7 @@ import {
   type GroupInvitation,
 } from '../api/groups'
 import { button } from '../components/ui/button'
+import { heading } from '../components/ui/typography'
 
 const EXPIRY = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeStyle: 'short' })
 
@@ -22,9 +23,9 @@ export function InvitationPanel({ groupId }: { groupId: string }) {
   return (
     <section
       aria-labelledby="invitation-title"
-      className="flex flex-col gap-3 rounded-xl bg-surface p-4 shadow-sm"
+      className="flex flex-col gap-3 rounded-2xl bg-surface p-4 shadow-relief"
     >
-      <h2 id="invitation-title" className="text-lg font-semibold">
+      <h2 id="invitation-title" className={heading({ size: 'md' })}>
         Inviter des membres
       </h2>
       {invitation.isPending && <LoadingState label="Chargement du lien…" shape="line" />}
@@ -59,7 +60,7 @@ export function InvitationPanel({ groupId }: { groupId: string }) {
               onClick={() => renew.mutate()}
               disabled={pending}
               title="L'ancien lien cessera de fonctionner"
-              className="rounded-lg border border-line-strong px-3 py-1.5 text-sm font-medium hover:bg-surface-muted disabled:opacity-50"
+              className={button({ variant: 'secondary', size: 'sm' })}
             >
               Nouveau lien
             </button>
@@ -75,7 +76,9 @@ export function InvitationPanel({ groupId }: { groupId: string }) {
         </>
       )}
       {(renew.isError || revoke.isError) && (
-        <p role="alert">Le lien d'invitation n'a pas pu être modifié.</p>
+        <p role="alert" className="text-sm font-bold text-danger-strong">
+          Le lien d'invitation n'a pas pu être modifié.
+        </p>
       )}
     </section>
   )
@@ -99,7 +102,7 @@ function ActiveLink({ invitation }: { invitation: GroupInvitation }) {
           readOnly
           value={url}
           onFocus={(event) => event.target.select()}
-          className="rounded-lg border border-line-strong bg-surface-muted px-3 py-2 font-mono text-sm"
+          className="min-h-11 rounded-xl border-2 border-line-strong bg-surface-muted px-3 py-2 font-mono text-sm"
         />
       </label>
       <div className="flex flex-wrap items-center gap-3 text-sm">
@@ -107,7 +110,7 @@ function ActiveLink({ invitation }: { invitation: GroupInvitation }) {
           <button
             type="button"
             onClick={() => void copy()}
-            className="font-medium text-brand hover:underline"
+            className="font-medium font-extrabold text-brand-strong underline underline-offset-2"
           >
             Copier le lien
           </button>

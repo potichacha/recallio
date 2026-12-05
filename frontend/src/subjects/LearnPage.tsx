@@ -92,7 +92,9 @@ export function LearnPage() {
   if (!signedIn || asked) return <LearnCatalog backToPath={signedIn && asked} />
   // Sans le profil ou le catalogue, on ne sait pas s'il y a un chemin : les sujets, qui disent eux-mêmes leur erreur.
   if (profile.isError || subjects.isError) return <LearnCatalog />
-  if (!profile.data || !subjects.data) return <LoadingState label="Chargement de ton chemin…" />
+  if (!profile.data || !subjects.data) {
+    return <LoadingState label="Chargement de ton chemin…" shape="rows" />
+  }
 
   const followed = profile.data.followedSubjects
   const choices = subjects.data.filter(

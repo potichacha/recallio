@@ -4,6 +4,8 @@ import { Link } from 'react-router'
 import { useSubjects, type Subject } from '../api/content'
 import { DraftBadge } from '../components/DraftBadge'
 import { SUBJECT_CATEGORIES } from '../components/subjectCategories'
+import { PageHeader } from '../components/ui/PageHeader'
+import { heading, lead } from '../components/ui/typography'
 
 function plural(count: number, word: string) {
   return `${count} ${word}${count > 1 ? 's' : ''}`
@@ -13,13 +15,13 @@ function SubjectLink({ subject }: { subject: Subject }) {
   return (
     <Link
       to={`/subjects/${subject.slug}`}
-      className="flex h-full flex-col gap-1 rounded-xl border border-line bg-surface p-4 shadow-sm hover:border-brand-line"
+      className="flex h-full flex-col gap-1 rounded-2xl bg-surface p-4 shadow-relief hover:bg-surface-muted"
     >
-      <span className="flex items-center gap-2 font-semibold">
+      <span className="flex items-center gap-2 font-black">
         {subject.title}
         {subject.status === 'DRAFT' && <DraftBadge />}
       </span>
-      <span className="text-sm text-ink-muted">
+      <span className="text-sm font-bold text-ink-muted">
         {plural(subject.themeCount, 'thème')} · {plural(subject.cardCount, 'carte')}
       </span>
     </Link>
@@ -35,10 +37,13 @@ export function SubjectsPage() {
 
   return (
     <section className="flex flex-col gap-6">
-      <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-bold">Toutes les cartes</h1>
-        <p className="text-ink-muted">Les cartes de chaque sujet, thème par thème.</p>
-      </header>
+      <PageHeader
+        title="Toutes les cartes"
+        eyebrow="Apprendre"
+        back={{ to: '/learn', label: 'Retour à Apprendre' }}
+      >
+        <p className={`${lead()} text-ink-muted`}>Les cartes de chaque sujet, thème par thème.</p>
+      </PageHeader>
       {subjects.isPending && <LoadingState label="Chargement des sujets…" shape="tiles" />}
       {subjects.isError && (
         <ErrorState
@@ -56,7 +61,7 @@ export function SubjectsPage() {
               aria-labelledby={`category-${category}`}
               className="flex flex-col gap-3"
             >
-              <h2 id={`category-${category}`} className="text-xl font-semibold">
+              <h2 id={`category-${category}`} className={heading({ size: 'md' })}>
                 {label}
               </h2>
               <ul className="grid gap-3 sm:grid-cols-2">
