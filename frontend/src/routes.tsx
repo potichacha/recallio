@@ -81,6 +81,10 @@ export const accountPages: RouteObject[] = [
   { path: 'review', ...page(() => import('./review/ReviewPage'), 'ReviewPage') },
   { path: 'ranked', ...page(() => import('./ranked/RankedPage'), 'RankedPage') },
   { path: 'ranked/duels/:id', ...page(() => import('./ranked/DuelPage'), 'DuelPage') },
+  {
+    path: 'ranked/:subject/ladder',
+    ...page(() => import('./ranked/LadderPage'), 'LadderPage'),
+  },
   { path: 'groups', ...page(() => import('./groups/GroupsPage'), 'GroupsPage') },
   { path: 'groups/:groupId', ...page(() => import('./groups/GroupPage'), 'GroupPage') },
   {

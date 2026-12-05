@@ -1,37 +1,43 @@
-import { Celebration } from '../components/Celebration'
 import { ErrorState } from '../components/states/ErrorState'
 import { LoadingState } from '../components/states/LoadingState'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '../api/errors'
+import { useProfile } from '../api/profile'
 import {
   useAnswerDuel,
   useDuel,
   useNextQuestion,
+  useRankedOverview,
+  useRefreshRanked,
   type Duel,
   type DuelAnswerResult,
+  type DuelLeagueChange,
   type DuelQuestion,
   type DuelTurn,
 } from '../api/ranked'
 import { GradedQuestion } from '../components/GradedQuestion'
 import { emptyDraft, isDraftComplete, type AnswerDraft } from '../components/gradedAnswers'
-import { rankLabel, TIER_LABELS } from '../components/rankLabels'
-import { ShareButton } from '../components/ShareButton'
+import { useLayoutMode } from '../components/layoutMode'
 import { useCountdown } from '../components/useCountdown'
 import { button } from '../components/ui/button'
+import { DuelResult } from './DuelResult'
+import { PromotionScreen } from './PromotionScreen'
+import { rankedPath } from './rankedPaths'
+import { promotionSeen, rememberPromotion } from './seenPromotions'
 
 const PRIMARY = `self-start ${button()}`
 
-const OUTCOMES = { WIN: 'Victoire !', LOSS: 'Défaite', DRAW: 'Match nul' } as const
-
 /**
- * Un duel du classé (ADR 0046) : ses questions une à une, servies par le serveur qui mesure le temps, puis l'attente de
- * l'adversaire et le résultat.
+ * Un duel du classé (ADR 0046, 0083) : ses questions une à une, servies par le serveur qui mesure le temps, puis
+ * l'attente de l'adversaire, et le résultat : la promotion d'abord, s'il y en a une, puis les points de ligue.
  */
 export function DuelPage() {
   const { id = '' } = useParams()
   const duel = useDuel(id)
+  // Le résultat et la promotion prennent tout l'écran d'un téléphone, sans la navigation, comme sur les planches.
+  useLayoutMode({ focus: duel.data?.result != null })
 
   if (duel.isPending) return <LoadingState label="Chargement du duel…" shape="card" />
   if (duel.isError) {
@@ -39,6 +45,7 @@ export function DuelPage() {
       <ErrorState message="Impossible de charger ce duel." onRetry={() => void duel.refetch()} />
     )
   }
+  if (duel.data.result) return <Settled key={duel.data.id} duel={duel.data} />
   const playable = duel.data.status === 'OPEN' || duel.data.status === 'FULL'
   return (
     <section className="flex flex-col gap-5">
@@ -49,12 +56,59 @@ export function DuelPage() {
       {playable && !duel.data.me.finished ? (
         <Play duel={duel.data} />
       ) : (
-        <Outcome duel={duel.data} />
+        <Waiting duel={duel.data} />
       )}
-      <Link to="/ranked" className="self-start text-sm text-brand hover:underline">
+      <Link
+        to={rankedPath(duel.data.subject)}
+        className="self-start text-sm text-brand hover:underline"
+      >
         Retour au classé
       </Link>
     </section>
+  )
+}
+
+/**
+ * Le duel est réglé. Une promotion s'ouvre sur son écran, une fois par duel ; « Continuer » mène au résultat. Le rang
+ * du sujet, les derniers duels et l'échelle ont bougé : ils sont relus.
+ */
+function Settled({ duel }: { duel: Duel }) {
+  const result = duel.result
+  const overview = useRankedOverview()
+  const profile = useProfile()
+  const refresh = useRefreshRanked()
+  const league = result.league as DuelLeagueChange | null | undefined
+  const [celebrating, setCelebrating] = useState(
+    () => league?.movement === 'PROMOTION' && !promotionSeen(duel.id),
+  )
+  const refreshed = useRef(false)
+  useEffect(() => {
+    if (refreshed.current) return
+    refreshed.current = true
+    void refresh()
+    if (celebrating) rememberPromotion(duel.id)
+  })
+
+  const standing = overview.data?.subjects.find((subject) => subject.subject === duel.subject)
+  const subject = standing?.title ?? duel.subject
+  if (celebrating && league) {
+    return (
+      <PromotionScreen
+        subject={subject}
+        result={result}
+        league={league}
+        onContinue={() => setCelebrating(false)}
+      />
+    )
+  }
+  return (
+    <DuelResult
+      duel={duel}
+      result={result}
+      subject={subject}
+      standing={standing}
+      myName={profile.data?.displayName}
+    />
   )
 }
 
@@ -201,9 +255,9 @@ function Question({
   )
 }
 
-/** Le joueur a fini : l'attente de l'adversaire, puis le résultat. */
-function Outcome({ duel }: { duel: Duel }) {
-  const { me, opponent, result } = duel
+/** Le joueur a fini, ou le duel n'a pas trouvé d'adversaire : l'attente, jusqu'au résultat. */
+function Waiting({ duel }: { duel: Duel }) {
+  const { me, opponent } = duel
   if (duel.status === 'EXPIRED') {
     return (
       <p role="status">
@@ -211,49 +265,16 @@ function Outcome({ duel }: { duel: Duel }) {
       </p>
     )
   }
-  if (!result) {
-    return (
-      <div role="status" className="flex flex-col gap-1 rounded-xl bg-surface p-5 shadow-sm">
-        <p className="font-medium">
-          Tu as fini : {me.correct} / {duel.questionCount} bonnes réponses.
-        </p>
-        <p className="text-sm text-ink-muted">
-          {opponent
-            ? `${opponent.displayName ?? 'Ton adversaire'} en est à ${opponent.answered} / ${duel.questionCount}.`
-            : 'Un adversaire va rejoindre ce duel : le résultat arrivera quand il aura joué.'}
-        </p>
-      </div>
-    )
-  }
   return (
-    <div role="status" className="flex flex-col gap-2 rounded-xl bg-brand p-5 text-on-brand">
-      <p className="text-2xl font-bold">{OUTCOMES[result.outcome]}</p>
-      <p>
-        {result.myCorrect} / {duel.questionCount} contre {result.opponentCorrect} /{' '}
-        {duel.questionCount} ({seconds(result.myTimeMs)} contre {seconds(result.opponentTimeMs)})
+    <div role="status" className="flex flex-col gap-1 rounded-xl bg-surface p-5 shadow-sm">
+      <p className="font-medium">
+        Tu as fini : {me.correct} / {duel.questionCount} bonnes réponses.
       </p>
-      {result.placing ? (
-        <p>Match de placement : ton rang apparaîtra après le cinquième duel de la saison.</p>
-      ) : (
-        result.rankAfter && <p>Rang : {rankLabel(result.rankAfter)}</p>
-      )}
-      {result.promoted && result.rankAfter && (
-        <div className="relative flex flex-wrap items-center gap-2">
-          <Celebration />
-          <span>Promotion en {TIER_LABELS[result.rankAfter.tier]} !</span>
-          <ShareButton
-            label="Partager ma promotion"
-            card={{
-              kicker: 'Classé',
-              title: `Promotion en ${TIER_LABELS[result.rankAfter.tier]}`,
-              detail: duel.subject,
-              url: window.location.origin,
-            }}
-          />
-        </div>
-      )}
+      <p className="text-sm text-ink-muted">
+        {opponent
+          ? `${opponent.displayName ?? 'Ton adversaire'} en est à ${opponent.answered} / ${duel.questionCount}.`
+          : 'Un adversaire va rejoindre ce duel : le résultat arrivera quand il aura joué.'}
+      </p>
     </div>
   )
 }
-
-const seconds = (ms: number) => `${Math.round(ms / 100) / 10} s`
