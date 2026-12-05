@@ -8,6 +8,7 @@ import { button } from '../components/ui/button'
 import { DoorBanner } from '../components/ui/DoorBanner'
 import { eyebrow } from '../components/ui/typography'
 import {
+  DEFAULT_GUESTS_ALLOWED,
   formatCode,
   JOIN_GAME_PATH,
   joinPathWithCode,
@@ -18,7 +19,7 @@ import {
 } from '../play/codeGameSettings'
 import { GameSettingsFields } from '../play/GameSettingsFields'
 import { Cup } from '../play/PlayIllustrations'
-import { PlayerAvatar } from './PlayerAvatar'
+import { GuestMark, PlayerAvatar } from './PlayerAvatar'
 
 type Feedback = 'copied' | 'copy-failed'
 
@@ -29,9 +30,18 @@ const FEEDBACK: Record<Feedback, string> = {
 
 /**
  * Le code de la partie, lisible de loin, avec « Copier » et, sur un téléphone qui le propose, son partage. Sa carte est
- * sombre dans les deux thèmes, comme l'écran d'une partie. Dessous, les joueurs présents, qui arrivent en direct.
+ * sombre dans les deux thèmes, comme l'écran d'une partie. Dessous, les joueurs présents, qui arrivent en direct, et
+ * qui peut encore entrer : tout le monde, ou les comptes seulement (ADR 0082).
  */
-function CodeCard({ game, me }: { game: LiveGame; me: string | undefined }) {
+function CodeCard({
+  game,
+  me,
+  guestsAllowed,
+}: {
+  game: LiveGame
+  me: string | undefined
+  guestsAllowed: boolean
+}) {
   const [feedback, setFeedback] = useState<Feedback>()
   const code = game.code ?? ''
   const count = game.players.length
@@ -109,9 +119,15 @@ function CodeCard({ game, me }: { game: LiveGame; me: string | undefined }) {
               {player.displayName}
               {player.userId === me && <span className="text-ink-muted">(toi)</span>}
               {player.host && <span className="text-ink-muted">· hôte</span>}
+              <GuestMark guest={player.guest} />
             </li>
           ))}
         </ul>
+        <p className="text-[0.8125rem] font-bold text-ink-soft">
+          {guestsAllowed
+            ? 'Pas besoin de compte pour rejoindre : le code et un pseudo suffisent.'
+            : 'Il faut un compte pour rejoindre cette partie.'}
+        </p>
       </div>
     </section>
   )
@@ -149,6 +165,7 @@ export function CodeGameLobby({ game, me }: { game: LiveGame; me: string | undef
     questionCount: game.settings?.questionCount ?? 0,
     questionSeconds: game.settings?.questionSeconds ?? 0,
     hostPlays: game.settings?.hostPlays ?? true,
+    guestsAllowed: game.settings?.guestsAllowed ?? DEFAULT_GUESTS_ALLOWED,
   }
   const shown = pending ?? current
   const change = (settings: GameSettings) => {
@@ -175,7 +192,7 @@ export function CodeGameLobby({ game, me }: { game: LiveGame; me: string | undef
         </Link>
       </DoorBanner>
 
-      {game.code != null && <CodeCard game={game} me={me} />}
+      {game.code != null && <CodeCard game={game} me={me} guestsAllowed={shown.guestsAllowed} />}
 
       {isHost ? (
         <>

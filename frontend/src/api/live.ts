@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { api, currentAccessToken } from './client'
 import { ApiError } from './errors'
+import { forgetGuestSeat, guestSeatOf, rememberGuestSeat } from './guestSeat'
 import type { components } from './schema'
 
 export type LiveGame = components['schemas']['LiveGame']
@@ -78,7 +79,26 @@ export function useStartLiveGame(gameId: string) {
   })
 }
 
-/** La réponse à la question en cours ; la correction arrive par le WebSocket, à la fin de la question. */
+const UNAUTHORIZED = 401
+const GUEST_TOKEN_HEADER = 'X-Guest-Token'
+
+/**
+ * Le jeton d'invité à joindre aux appels de cette partie (ADR 0082), ou rien : un compte l'emporte toujours, et son
+ * JWT suffit.
+ */
+async function guestTokenOf(gameId: string): Promise<string | undefined> {
+  if (await currentAccessToken()) return undefined
+  return guestSeatOf(gameId)?.token
+}
+
+/** L'en-tête d'un invité, quand il y en a un : jamais dans l'adresse, que les journaux gardent. */
+const guestHeader = (token: string | undefined) =>
+  token === undefined ? {} : { header: { [GUEST_TOKEN_HEADER]: token } }
+
+/**
+ * La réponse à la question en cours ; la correction arrive par le WebSocket, à la fin de la question. Un invité y joint
+ * son jeton ; un 401 lui dit que sa place n'existe plus, et l'écran l'oublie.
+ */
 export function useAnswerLiveQuestion(gameId: string) {
   return useMutation({
     mutationFn: async ({
@@ -88,10 +108,12 @@ export function useAnswerLiveQuestion(gameId: string) {
       question: number
       selectedChoices: number[]
     }) => {
+      const token = await guestTokenOf(gameId)
       const { data, error, response } = await api.POST('/api/v1/live-games/{gameId}/answers', {
-        params: { path: { gameId } },
+        params: { path: { gameId }, ...guestHeader(token) },
         body: { question, selectedChoices },
       })
+      if (token !== undefined && response.status === UNAUTHORIZED) forgetGuestSeat(gameId)
       if (data === undefined) throw ApiError.from(response, error)
       return data
     },
@@ -126,7 +148,11 @@ export function useCodeGameLookup(code: string | undefined) {
     retry: false,
     staleTime: Infinity,
     refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
+    // Hors ligne, la demande part quand même et échoue aussitôt : l'écran le dit, plutôt que d'attendre sans un mot.
+    // Le réseau revenu, seule une demande qui n'a pas atteint le serveur repart : un refus, lui, a compté.
+    networkMode: 'always',
+    refetchOnReconnect: (query) =>
+      query.state.status === 'error' && !(query.state.error instanceof ApiError),
     queryFn: async () => {
       const { data, error, response } = await api.POST('/api/v1/code-games/lookups', {
         body: { code: code ?? '' },
@@ -137,11 +163,48 @@ export function useCodeGameLookup(code: string | undefined) {
   })
 }
 
-/** Prend une place dans la partie de ce code, avec un pseudo et une couleur. */
+export type JoinedCodeGame = components['schemas']['JoinedCodeGame']
+
+/**
+ * Prend une place dans la partie de ce code, avec un pseudo et une couleur. Sans compte, la réponse porte le jeton de
+ * la place (ADR 0082), et chaque appel en crée une : l'écran ne rejoint qu'une fois.
+ */
 export function useJoinCodeGame() {
   return useMutation({
+    // Hors ligne, la demande échoue aussitôt au lieu d'attendre le réseau : une place ne se prend pas à retardement.
+    networkMode: 'always',
     mutationFn: async (join: { code: string; displayName?: string; color?: PlayerColor }) => {
       const { data, error, response } = await api.POST('/api/v1/code-games/joins', { body: join })
+      if (data === undefined) throw ApiError.from(response, error)
+      // Le serveur ne rend le jeton qu'ici, une fois : il est gardé avant tout le reste.
+      if (data.guestToken != null) {
+        rememberGuestSeat(data.id, {
+          playerId: data.playerId,
+          token: data.guestToken,
+          code: join.code,
+        })
+      }
+      return data
+    },
+  })
+}
+
+/**
+ * La partie existe-t-elle encore pour cet invité ? Un WebSocket refusé ne dit pas pourquoi : cet appel le dit. Un 401,
+ * et la place est oubliée (ADR 0082).
+ */
+export function useGuestSeatCheck(gameId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['live-games', gameId, 'guest-seat'],
+    enabled,
+    retry: false,
+    gcTime: 0,
+    queryFn: async () => {
+      const token = guestSeatOf(gameId)?.token
+      const { data, error, response } = await api.GET('/api/v1/live-games/{gameId}', {
+        params: { path: { gameId }, ...guestHeader(token) },
+      })
+      if (response.status === UNAUTHORIZED) forgetGuestSeat(gameId)
       if (data === undefined) throw ApiError.from(response, error)
       return data
     },
@@ -202,9 +265,16 @@ export type LiveConnection =
 
 type LiveEvent = { type: 'game'; game: LiveGame }
 
+/** Le sous-protocole qui porte un en-tête : Quarkus WebSockets Next le replace avant toute vérification. */
+const carried = (header: string, value: string) => [
+  'bearer-token-carrier',
+  encodeURIComponent(`quarkus-http-upgrade#${header}#${value}`),
+]
+
 /**
- * Le WebSocket d'une partie. Un navigateur ne peut pas ajouter d'en-tête `Authorization` à un WebSocket : le jeton
- * voyage dans le sous-protocole, que le serveur replace en en-tête (mécanisme de Quarkus WebSockets Next).
+ * Le WebSocket d'une partie. Un navigateur ne peut pas ajouter d'en-tête à un WebSocket : le jeton voyage dans le
+ * sous-protocole, que le serveur replace en en-tête (mécanisme de Quarkus WebSockets Next). Celui du compte d'abord ;
+ * sans compte, celui de l'invité de cette partie (ADR 0082), jamais dans l'adresse.
  * Pour se reconnecter, le composant qui l'utilise est remonté (une `key` qui change).
  */
 export function useLiveGameSocket(gameId: string): LiveConnection {
@@ -216,13 +286,12 @@ export function useLiveGameSocket(gameId: string): LiveConnection {
     let current = true
     void currentAccessToken().then((token) => {
       if (!current) return
-      const protocols = token
-        ? [
-            'bearer-token-carrier',
-            encodeURIComponent(`quarkus-http-upgrade#Authorization#Bearer ${token}`),
-          ]
-        : []
-      socket = new WebSocket(liveSocketUrl(gameId), protocols)
+      const guestToken = guestSeatOf(gameId)?.token
+      const protocols = () => {
+        if (token) return carried('Authorization', `Bearer ${token}`)
+        return guestToken ? carried(GUEST_TOKEN_HEADER, guestToken) : []
+      }
+      socket = new WebSocket(liveSocketUrl(gameId), protocols())
       socket.onmessage = (message: MessageEvent<string>) => {
         const event = JSON.parse(message.data) as LiveEvent
         if (current && event.type === 'game') setConnection({ status: 'open', game: event.game })

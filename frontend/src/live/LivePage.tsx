@@ -1,15 +1,24 @@
-import { useState, type ReactNode } from 'react'
-import { Link, useParams } from 'react-router'
+import { useEffect, useState, type ReactNode } from 'react'
+import { Link, useLocation, useParams } from 'react-router'
 import { useSubjects } from '../api/content'
 import { ApiError } from '../api/errors'
-import { LIVE_CLOSE, useLiveGameSocket, useStartLiveGame, type LiveGame } from '../api/live'
+import { forgetGuestSeat, guestSeatOf } from '../api/guestSeat'
+import {
+  LIVE_CLOSE,
+  useGuestSeatCheck,
+  useLiveGameSocket,
+  useStartLiveGame,
+  type LiveGame,
+} from '../api/live'
 import { useProfile } from '../api/profile'
+import { useSession } from '../auth/session'
 import type { RicoPose } from '../components/Rico'
 import { EmptyState } from '../components/states/EmptyState'
 import { LoadingState } from '../components/states/LoadingState'
 import { button } from '../components/ui/button'
-import { NEW_GAME_PATH, PLAY_PATH } from '../play/codeGameSettings'
+import { JOIN_GAME_PATH, NEW_GAME_PATH, PLAY_PATH } from '../play/codeGameSettings'
 import { CodeGameView } from './CodeGameView'
+import type { Viewer } from './viewer'
 import { LiveRoundView } from './LiveRound'
 import { LivePodium, LiveStandings, SharePodium } from './LiveStandings'
 
@@ -23,30 +32,101 @@ const STANDINGS_DURING_GAME = 5
  */
 export function LivePage() {
   const { gameId = '' } = useParams()
-  // Chaque tentative remonte la connexion : un état neuf, un nouveau WebSocket. Une autre partie aussi (« rejouer »).
+  // Une autre partie (« rejouer ») repart d'un état neuf : sa place, sa connexion.
+  return <LiveGate key={gameId} gameId={gameId} />
+}
+
+/**
+ * Qui regarde la partie (ADR 0082) : un compte, ou l'invité qui y a pris une place dans cet onglet. Sans l'un ni
+ * l'autre, rien n'est demandé au serveur : l'écran propose de rejoindre par un code, ou de se connecter.
+ */
+function LiveGate({ gameId }: { gameId: string }) {
+  const session = useSession()
+  const authenticated = session.status === 'authenticated'
+  const profile = useProfile(authenticated)
+  // Lue une fois : l'écran garde la ligne de l'invité quand la partie finie efface son jeton.
+  const [guestPlayerId] = useState(() => guestSeatOf(gameId)?.playerId)
+  // Chaque tentative remonte la connexion : un état neuf, un nouveau WebSocket.
   const [attempt, setAttempt] = useState(0)
+
+  if (session.status === 'loading') return <LoadingState label="Connexion à la partie…" />
+  if (!authenticated && guestPlayerId === undefined) return <NoSeat />
+
+  const viewer: Viewer = authenticated
+    ? { id: profile.data?.id, guest: false, pending: profile.isPending }
+    : { id: guestPlayerId, guest: true, pending: false }
   return (
     <LiveConnectionView
-      key={`${gameId}:${attempt}`}
+      key={attempt}
       gameId={gameId}
+      viewer={viewer}
       onReconnect={() => setAttempt((count) => count + 1)}
     />
   )
 }
 
-function LiveConnectionView({ gameId, onReconnect }: { gameId: string; onReconnect: () => void }) {
+/** Un visiteur qui ouvre l'adresse d'une partie sans y avoir de place : deux façons d'y entrer. */
+function NoSeat() {
+  const session = useSession()
+  const location = useLocation()
+  return (
+    <section className="flex flex-col gap-3">
+      <h1 className="text-2xl font-black">Une partie se joue ici</h1>
+      <EmptyState
+        title="Pour y entrer, il te faut son code à six chiffres."
+        text="Demande-le à la personne qui l’a créée. Si tu y jouais avec ton compte, connecte-toi pour retrouver ta place."
+        pose="pointing"
+      >
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Link to={JOIN_GAME_PATH} className={button()}>
+            Rejoindre avec un code
+          </Link>
+          <button
+            type="button"
+            onClick={() => session.login(location.pathname)}
+            className="py-2 font-bold text-brand-strong underline"
+          >
+            Me connecter
+          </button>
+        </div>
+      </EmptyState>
+    </section>
+  )
+}
+
+function LiveConnectionView({
+  gameId,
+  viewer,
+  onReconnect,
+}: {
+  gameId: string
+  viewer: Viewer
+  onReconnect: () => void
+}) {
   const connection = useLiveGameSocket(gameId)
+  const game = connection.status === 'connecting' ? undefined : connection.game
+  const code = connection.status === 'closed' ? connection.code : undefined
+  // Le jeton d'un invité ne sert plus : la partie est finie, ou n'existe plus pour lui (ADR 0082).
+  const over =
+    game?.status === 'FINISHED' || code === LIVE_CLOSE.NOT_FOUND || code === LIVE_CLOSE.EXPIRED
+  useEffect(() => {
+    if (viewer.guest && over) forgetGuestSeat(gameId)
+  }, [viewer.guest, over, gameId])
 
   if (connection.status === 'connecting') return <LoadingState label="Connexion à la partie…" />
-  if (connection.status === 'open') return <GameView game={connection.game} />
+  if (connection.status === 'open') return <GameView game={connection.game} viewer={viewer} />
 
-  const { code, game } = connection
   if (code === LIVE_CLOSE.NOT_FOUND) {
     return (
       <ClosedMessage
         title="Partie introuvable"
-        detail="Elle est terminée, ou tu n’y as pas de place."
+        detail={
+          viewer.guest
+            ? 'Elle est terminée, ou ta place n’y est plus.'
+            : 'Elle est terminée, ou tu n’y as pas de place.'
+        }
         game={game}
+        guest={viewer.guest}
       />
     )
   }
@@ -56,11 +136,20 @@ function LiveConnectionView({ gameId, onReconnect }: { gameId: string; onReconne
         title="Partie complète"
         detail={connection.reason || 'Il n’y reste plus de place.'}
         game={game}
+        guest={viewer.guest}
       />
     )
   }
   if (code === LIVE_CLOSE.EXPIRED) {
-    return (
+    return viewer.guest ? (
+      <ClosedMessage
+        title="La salle d’attente a fermé"
+        detail="La partie n’a pas démarré : elle a attendu trop longtemps, ou la personne qui l’a créée est partie."
+        pose="sleeping"
+        game={game}
+        guest
+      />
+    ) : (
       <ClosedMessage
         title="La salle d’attente a fermé"
         detail="La partie n’a pas démarré à temps. Crée-en une autre : il te faudra un nouveau code."
@@ -74,13 +163,29 @@ function LiveConnectionView({ gameId, onReconnect }: { gameId: string; onReconne
     )
   }
   // Une partie finie reste à l'écran : son classement ne dépend plus de la connexion.
-  if (game?.status === 'FINISHED') return <GameView game={game} />
+  if (game?.status === 'FINISHED') return <GameView game={game} viewer={viewer} />
+  if (viewer.guest)
+    return <GuestConnectionLost gameId={gameId} game={game} onReconnect={onReconnect} />
+  return <ConnectionLost game={game} onReconnect={onReconnect} />
+}
+
+function ConnectionLost({
+  game,
+  guest = false,
+  onReconnect,
+}: {
+  game: LiveGame | undefined
+  guest?: boolean
+  onReconnect: () => void
+}) {
   return (
     <ClosedMessage
       title="Connexion perdue"
       detail="La partie continue sans toi : reconnecte-toi pour la reprendre où elle en est."
       pose="surprised"
       game={game}
+      guest={guest}
+      reconnecting
     >
       <button type="button" onClick={onReconnect} className={button()}>
         Se reconnecter
@@ -89,17 +194,49 @@ function LiveConnectionView({ gameId, onReconnect }: { gameId: string; onReconne
   )
 }
 
-/** L'écran d'une partie selon sa sorte : celle d'un groupe, ou une partie à code. */
-function GameView({ game }: { game: LiveGame }) {
-  return game.groupId == null ? <CodeGameView game={game} /> : <GroupGameView game={game} />
+const GONE = [401, 404]
+
+/**
+ * La connexion d'un invité s'est fermée sans dire pourquoi : un WebSocket refusé ressemble à un réseau qui tombe. Le
+ * serveur dit si sa place existe encore (ADR 0082) ; sinon, se reconnecter échouerait sans fin, et l'écran le dit.
+ */
+function GuestConnectionLost({
+  gameId,
+  game,
+  onReconnect,
+}: {
+  gameId: string
+  game: LiveGame | undefined
+  onReconnect: () => void
+}) {
+  const seat = useGuestSeatCheck(gameId, true)
+  if (seat.isPending) return <LoadingState label="Connexion à la partie…" />
+  if (seat.error instanceof ApiError && GONE.includes(seat.error.status)) {
+    return (
+      <ClosedMessage
+        title="Cette partie n’existe plus"
+        detail="Elle est terminée, ou ta place n’y est plus."
+        game={game}
+        guest
+      />
+    )
+  }
+  return <ConnectionLost game={game} guest onReconnect={onReconnect} />
 }
 
-function GroupGameView({ game }: { game: LiveGame }) {
-  const profile = useProfile()
+/** L'écran d'une partie selon sa sorte : celle d'un groupe, ou une partie à code. */
+function GameView({ game, viewer }: { game: LiveGame; viewer: Viewer }) {
+  return game.groupId == null ? (
+    <CodeGameView game={game} viewer={viewer} />
+  ) : (
+    <GroupGameView game={game} me={viewer.id} />
+  )
+}
+
+function GroupGameView({ game, me }: { game: LiveGame; me: string | undefined }) {
   const subjects = useSubjects()
   const subjectTitle =
     subjects.data?.find((subject) => subject.slug === game.subject)?.title ?? game.subject
-  const me = profile.data?.id
 
   return (
     <section className="flex flex-col gap-4">
@@ -136,19 +273,26 @@ function GroupGameView({ game }: { game: LiveGame }) {
 
 /**
  * Une partie qu'on ne peut pas, ou plus, suivre : Rico dit pourquoi, avec de quoi repartir. Le retour mène au groupe
- * d'une partie de groupe, à « Jouer » pour une partie à code ; aux deux quand on ne sait pas laquelle c'était.
+ * d'une partie de groupe, à « Jouer » pour une partie à code ; aux deux quand on ne sait pas laquelle c'était. Un invité
+ * n'a pas de groupe, et ne crée pas de partie : il en rejoint une autre par son code.
+ *
+ * @param reconnecting vrai si l'écran propose de se reconnecter : rejoindre par un code prendrait une autre place
  */
 function ClosedMessage({
   title,
   detail,
   pose = 'thinking',
   game,
+  guest = false,
+  reconnecting = false,
   children,
 }: {
   title: string
   detail: string
   pose?: RicoPose
   game: LiveGame | undefined
+  guest?: boolean
+  reconnecting?: boolean
   children?: ReactNode
 }) {
   return (
@@ -157,12 +301,17 @@ function ClosedMessage({
       <EmptyState title={detail} pose={pose}>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           {children}
+          {guest && !reconnecting && (
+            <Link to={JOIN_GAME_PATH} className={button()}>
+              Rejoindre avec un code
+            </Link>
+          )}
           {game?.groupId == null && (
             <Link to={PLAY_PATH} className="py-2 font-bold text-brand-strong underline">
               Retour à Jouer
             </Link>
           )}
-          {(game === undefined || game.groupId != null) && (
+          {!guest && (game === undefined || game.groupId != null) && (
             <Link
               to={game?.groupId != null ? `/groups/${game.groupId}` : '/groups'}
               className="py-2 font-bold text-brand-strong underline"

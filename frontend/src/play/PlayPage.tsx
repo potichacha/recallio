@@ -24,7 +24,7 @@ const GAMES: { to: string; icon: Icon; title: string; detail: string }[] = [
 
 /**
  * Jouer (ADR 0077, après l'ADR 0052) : ce qui se joue contre les autres. D'abord les parties à code (ADR 0080), que
- * l'on crée ou que l'on rejoint par six chiffres ; puis le classé et les groupes, et le défi du jour, le même pour tous
+ * l'on crée avec un compte, ou que l'on rejoint par six chiffres, avec ou sans (ADR 0082) ; puis le classé et les groupes, et le défi du jour, le même pour tous
  * (ADR 0067).
  */
 export function PlayPage() {
@@ -42,7 +42,7 @@ export function PlayPage() {
           </h2>
           <p className="mt-1 text-[0.9375rem] leading-snug font-bold text-ink-muted">
             Les mêmes questions pour tous, un chrono, un classement. On rejoint avec un code à six
-            chiffres.
+            chiffres, même sans compte.
           </p>
         </div>
         <div className="flex flex-col gap-2.5 sm:flex-row">

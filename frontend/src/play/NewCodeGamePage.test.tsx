@@ -104,6 +104,8 @@ describe('NewCodeGamePage', () => {
         questionCount: 15,
         questionSeconds: 30,
         hostPlays: false,
+        // Envoyé même sans y avoir touché : une partie est ouverte aux invités par défaut (ADR 0082).
+        guestsAllowed: true,
       },
     })
     ;(await lastSocket()).receive(opened)
@@ -129,5 +131,25 @@ describe('NewCodeGamePage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Créer la partie' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Tu as déjà trois parties ouvertes')
+  })
+
+  it('opens the game to guests unless the host keeps it to accounts (ADR 0082)', async () => {
+    const fetchMock = stubApi({
+      ...SIGNED_IN_API,
+      '/api/v1/subjects': { body: SUBJECTS },
+      'POST /api/v1/code-games': { status: 201, body: codeGame({ id: 'game-9' }) },
+    })
+    renderAt('/play/new', signedIn())
+
+    const guests = await screen.findByRole('switch', { name: 'Ouverte aux invités' })
+    expect(guests).toBeChecked()
+    expect(screen.getByText('On rejoint sans compte, avec un pseudo.')).toBeInTheDocument()
+    await userEvent.click(guests)
+    expect(guests).not.toBeChecked()
+    expect(screen.getByText('Il faut un compte pour rejoindre.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Créer la partie' }))
+
+    const request = sentRequests(fetchMock).find((sent) => sent.url.endsWith('/code-games'))
+    expect(await request?.json()).toMatchObject({ settings: { guestsAllowed: false } })
   })
 })

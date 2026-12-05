@@ -24,6 +24,8 @@ export const QUESTION_SECONDS = [15, 20, 30]
 export const DEFAULT_QUESTION_COUNT = 10
 export const DEFAULT_QUESTION_SECONDS = 20
 export const DEFAULT_HOST_PLAYS = true
+/** Une partie se rejoint aussi sans compte, sauf si l'hôte la réserve aux comptes (ADR 0082). */
+export const DEFAULT_GUESTS_ALLOWED = true
 
 /** Les réglages d'une partie, tous renseignés : ce que l'écran montre et envoie. */
 export type GameSettings = {
@@ -31,6 +33,8 @@ export type GameSettings = {
   questionCount: number
   questionSeconds: number
   hostPlays: boolean
+  /** Envoyé à chaque changement de réglages : absent, le serveur le remettrait à vrai (ADR 0082). */
+  guestsAllowed: boolean
 }
 
 const STORAGE_KEY = 'recallio.code-game'
@@ -58,6 +62,9 @@ export function loadGameSettings(): Partial<GameSettings> {
     }
     if ('hostPlays' in stored && typeof stored.hostPlays === 'boolean') {
       settings.hostPlays = stored.hostPlays
+    }
+    if ('guestsAllowed' in stored && typeof stored.guestsAllowed === 'boolean') {
+      settings.guestsAllowed = stored.guestsAllowed
     }
     return settings
   } catch {

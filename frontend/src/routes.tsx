@@ -87,10 +87,8 @@ export const accountPages: RouteObject[] = [
     path: 'challenges/:challengeId',
     ...page(() => import('./challenges/ChallengePage'), 'ChallengePage'),
   },
-  { path: 'live/:gameId', ...page(() => import('./live/LivePage'), 'LivePage') },
-  // Les parties à code (ADR 0080), sous la porte « Jouer » : en créer une, ou en rejoindre une par ses six chiffres.
+  // Créer une partie à code (ADR 0080), sous la porte « Jouer » : l'hôte a toujours un compte.
   { path: 'play/new', ...page(() => import('./play/NewCodeGamePage'), 'NewCodeGamePage') },
-  { path: 'play/join', ...page(() => import('./play/JoinCodeGamePage'), 'JoinCodeGamePage') },
   { path: 'join/:token', ...page(() => import('./groups/JoinPage'), 'JoinPage') },
   { path: 'welcome', ...page(() => import('./pages/WelcomePage'), 'WelcomePage') },
   { path: 'profile/:section?', ...page(() => import('./pages/ProfilePage'), 'ProfilePage') },
@@ -168,6 +166,11 @@ export const pages: RouteObject[] = [
     path: 'friends/invite',
     ...page(() => import('./friends/FriendInvitePage'), 'FriendInvitePage'),
   },
+  // Jouer sans compte (ADR 0082) : un visiteur rejoint une partie à code par ses six chiffres, sous un pseudo, puis la
+  // joue à l'adresse de la partie avec le jeton de sa place. Sans compte ni place, cette adresse propose de rejoindre
+  // par un code ou de se connecter : elle ne demande rien au serveur.
+  { path: 'play/join', ...page(() => import('./play/JoinCodeGamePage'), 'JoinCodeGamePage') },
+  { path: 'live/:gameId', ...page(() => import('./live/LivePage'), 'LivePage') },
   {
     path: 'auth/callback',
     ...page(() => import('./pages/AuthCallbackPage'), 'AuthCallbackPage'),

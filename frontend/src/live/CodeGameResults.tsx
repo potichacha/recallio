@@ -3,15 +3,16 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { ApiError } from '../api/errors'
 import { useRematchCodeGame, type LiveGame, type LiveStanding } from '../api/live'
+import { useSession } from '../auth/session'
 import { Celebration } from '../components/Celebration'
 import { Rico } from '../components/Rico'
 import { ShareButton } from '../components/ShareButton'
 import { button } from '../components/ui/button'
 import { eyebrow } from '../components/ui/typography'
-import { gamePath, listTitles, PLAY_PATH } from '../play/codeGameSettings'
+import { gamePath, JOIN_GAME_PATH, listTitles, PLAY_PATH } from '../play/codeGameSettings'
 import { gameShareCard } from './gameShareCard'
 import { points, rankLabel } from './liveText'
-import { PlayerAvatar } from './PlayerAvatar'
+import { GuestMark, PlayerAvatar } from './PlayerAvatar'
 
 const SECOND = 1000
 const PODIUM_SIZE = 3
@@ -48,27 +49,35 @@ const secondsPerAnswer = (standing: LiveStanding) =>
  * du classement, l'image à partager, et « Rejouer avec les mêmes joueurs » pour l'hôte. Quand l'hôte rejoue, les
  * joueurs encore là suivent vers la nouvelle salle d'attente, où chacun a déjà sa place.
  *
+ * Un invité (ADR 0082) voit le même classement et partage la même image. La partie suivante ne le reprend pas : son
+ * jeton n'y vaut rien, et il la rejoint par son nouveau code. Son score n'est rattaché à aucun compte : l'écran
+ * l'invite à en créer un pour la prochaine fois, sans rien promettre de cette partie.
+ *
+ * @param guest vrai si le joueur n'a pas de compte
  * @param celebrate vrai si le classement vient d'arriver sous les yeux du joueur : des confettis, une fois
  */
 export function CodeGameResults({
   game,
   me,
+  guest = false,
   subjectTitle,
   celebrate,
 }: {
   game: LiveGame
   me: string | undefined
+  guest?: boolean
   subjectTitle: (slug: string) => string
   celebrate: boolean
 }) {
   const navigate = useNavigate()
+  const session = useSession()
   const rematch = useRematchCodeGame(game.id)
   // Une partie déjà relancée à l'ouverture de l'écran : un lien y mène. Relancée sous ses yeux, on suit.
   const [alreadyReplayed] = useState(game.rematchGameId ?? undefined)
   const next = game.rematchGameId ?? undefined
   useEffect(() => {
-    if (next !== undefined && next !== alreadyReplayed) void navigate(gamePath(next))
-  }, [next, alreadyReplayed, navigate])
+    if (!guest && next !== undefined && next !== alreadyReplayed) void navigate(gamePath(next))
+  }, [guest, next, alreadyReplayed, navigate])
 
   const standings = game.standings
   const mine = standings.find((standing) => standing.userId === me)
@@ -122,6 +131,7 @@ export function CodeGameResults({
               <span className="max-w-full truncate text-[0.9375rem] font-black">
                 {isMine ? 'Toi' : standing.displayName}
               </span>
+              <GuestMark guest={standing.guest && !isMine} className="-mt-1.5 text-on-hero-muted" />
               <div
                 className={`flex w-full flex-col items-center justify-center rounded-t-[1.125rem] text-on-sun ${step}`}
               >
@@ -145,8 +155,14 @@ export function CodeGameResults({
             >
               <span className="w-5 font-black">{standing.rank}</span>
               <PlayerAvatar name={standing.displayName} color={standing.color} />
-              <span className="min-w-0 flex-1 truncate font-extrabold">
-                {standing.userId === me ? 'Toi' : standing.displayName}
+              <span className="flex min-w-0 flex-1 items-baseline gap-1.5 font-extrabold">
+                <span className="truncate">
+                  {standing.userId === me ? 'Toi' : standing.displayName}
+                </span>
+                <GuestMark
+                  guest={standing.guest && standing.userId !== me}
+                  className="text-on-hero-muted"
+                />
               </span>
               <span className="font-mono text-[0.9375rem]">{points(standing.score)}</span>
             </li>
@@ -186,15 +202,43 @@ export function CodeGameResults({
             Rejouer avec les mêmes joueurs
           </button>
         )}
-        {next !== undefined && (
+        {!guest && next !== undefined && (
           <Link to={gamePath(next)} className={button({ variant: 'onHero', size: 'lg' })}>
             Rejoindre la nouvelle partie
           </Link>
         )}
-        {!isHost && next === undefined && (
+        {!guest && !isHost && next === undefined && (
           <p className="text-center text-sm font-bold text-on-hero-muted">
             Si l’hôte relance une partie, tu la suivras : ta place y est gardée.
           </p>
+        )}
+        {guest && (
+          <>
+            {/* Toujours là : un lecteur d'écran annonce la nouvelle partie quand l'hôte la relance. */}
+            <p role="status" className="text-center text-sm font-bold text-on-hero-muted">
+              {next === undefined
+                ? 'Si l’hôte relance une partie, demande-lui son nouveau code pour la rejoindre.'
+                : 'L’hôte a relancé une partie. Demande-lui son nouveau code pour la rejoindre.'}
+            </p>
+            {next !== undefined && (
+              <Link to={JOIN_GAME_PATH} className={button({ variant: 'onHero', size: 'lg' })}>
+                Rejoindre avec un code
+              </Link>
+            )}
+            <div className="flex flex-col gap-2 rounded-[1.125rem] bg-hero-press px-4 py-3.5">
+              <p className="text-sm leading-[1.4] font-bold">
+                Tu as joué en invité : ton score de cette partie n’est rattaché à aucun compte. Crée
+                le tien pour garder tes scores la prochaine fois.
+              </p>
+              <button
+                type="button"
+                onClick={() => session.login(PLAY_PATH)}
+                className="self-start py-1 text-[0.9375rem] font-black underline focus-visible:outline-on-hero"
+              >
+                Créer un compte
+              </button>
+            </div>
+          </>
         )}
         {rematch.isError && (
           <p role="alert" className="text-center font-bold">

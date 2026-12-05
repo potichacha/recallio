@@ -23,6 +23,15 @@ const SECOND = 1000
 const STANDINGS_SHOWN = 5
 /** Sous la question, les pastilles des premiers à avoir répondu. */
 const ANSWERED_SHOWN = 4
+const UNAUTHORIZED = 401
+
+/** Pourquoi la réponse n'est pas partie. Un 401 ne vient qu'à un invité dont la place n'existe plus (ADR 0082). */
+function answerProblem(error: unknown): string {
+  if (!(error instanceof ApiError)) return 'La réponse n’a pas pu être envoyée. Réessaie.'
+  return error.status === UNAUTHORIZED
+    ? 'Ta place dans cette partie n’existe plus : ta réponse n’a pas été comptée.'
+    : error.message
+}
 
 /**
  * La question d'une partie à code sur l'écran d'un joueur (ADR 0077, 0080), de son chrono à sa correction. Le
@@ -152,9 +161,7 @@ export function PlayerRound({
       )}
       {answer.isError && (
         <p role="alert" className="font-bold text-danger-strong">
-          {answer.error instanceof ApiError
-            ? answer.error.message
-            : 'La réponse n’a pas pu être envoyée. Réessaie.'}
+          {answerProblem(answer.error)}
         </p>
       )}
 

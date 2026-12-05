@@ -7,7 +7,7 @@ import { eyebrow } from '../components/ui/typography'
 import { useCountdown } from '../components/useCountdown'
 import { PLAY_PATH } from '../play/codeGameSettings'
 import { points } from './liveText'
-import { PlayerAvatar } from './PlayerAvatar'
+import { GuestMark, PlayerAvatar } from './PlayerAvatar'
 
 const SECOND = 1000
 const plural = (count: number) => (count > 1 ? 's' : '')
@@ -281,8 +281,11 @@ export function StandingRows({
                 {standing.rank}
               </span>
               <PlayerAvatar name={standing.displayName} color={standing.color} />
-              <span className={`min-w-0 flex-1 truncate ${mine ? 'font-black' : 'font-extrabold'}`}>
-                {mine ? 'Toi' : standing.displayName}
+              <span
+                className={`flex min-w-0 flex-1 items-baseline gap-1.5 ${mine ? 'font-black' : 'font-extrabold'}`}
+              >
+                <span className="truncate">{mine ? 'Toi' : standing.displayName}</span>
+                <GuestMark guest={standing.guest && !mine} />
               </span>
               <Movement standing={standing} />
               <span className="font-mono text-[0.9375rem]">{points(standing.score)}</span>
