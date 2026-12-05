@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { ApiError } from '../api/errors'
 import { remindersSupported, useDisableReminders, useEnableReminders } from '../api/reminders'
 import { button } from './ui/button'
+import { heading } from './ui/typography'
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour)
 const DEFAULT_HOUR = 19
@@ -33,7 +34,7 @@ export function RemindersForm() {
   const error = enable.error ?? disable.error
   return (
     <section aria-labelledby="reminders-title" className="flex max-w-md flex-col gap-3">
-      <h2 id="reminders-title" className="text-lg font-semibold">
+      <h2 id="reminders-title" className={heading({ size: 'md' })}>
         Rappels
       </h2>
       {!supported ? (
@@ -51,7 +52,7 @@ export function RemindersForm() {
             type="button"
             disabled={disable.isPending}
             onClick={() => disable.mutate(subscription, { onSuccess: () => setSubscription(null) })}
-            className="self-start rounded-lg border border-line-strong px-4 py-2 font-medium text-ink-soft hover:bg-surface-muted disabled:opacity-50"
+            className={`self-start ${button({ variant: 'secondary' })}`}
           >
             Désactiver les rappels
           </button>
@@ -67,7 +68,7 @@ export function RemindersForm() {
             <select
               value={hour}
               onChange={(event) => setHour(Number(event.target.value))}
-              className="rounded-lg border border-line-strong px-3 py-2"
+              className="min-h-11 rounded-xl border-2 border-line-strong px-3 py-2"
             >
               {HOURS.map((value) => (
                 <option key={value} value={value}>

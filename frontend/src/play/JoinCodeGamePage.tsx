@@ -18,7 +18,7 @@ import {
   gamePath,
   JOIN_GAME_PATH,
   joinPathWithCode,
-  listTitles,
+  subjectTitles,
   PLAY_PATH,
 } from './codeGameSettings'
 import { CodePad } from './PlayIllustrations'
@@ -138,8 +138,6 @@ export function JoinCodeGamePage() {
   }
 
   const name = typedName ?? profile.data?.displayName ?? ''
-  const titleOf = (slug: string) =>
-    subjects.data?.find((subject) => subject.slug === slug)?.title ?? slug
   const error = join.error ?? (completeCode(digits) ? lookup.error : null)
   const problem = error ? joinProblem(error, visitor) : undefined
   const codeProblem = problem?.field === 'code' ? problem : undefined
@@ -222,8 +220,13 @@ export function JoinCodeGamePage() {
                       className="size-5 shrink-0 text-success"
                     />
                     <span>
-                      Partie de {found.hostName} · {listTitles(found.subjects.map(titleOf))} ·{' '}
-                      {found.playerCount} joueur{found.playerCount > 1 ? 's' : ''}
+                      {[
+                        `Partie de ${found.hostName}`,
+                        subjectTitles(found.subjects, subjects.data),
+                        `${found.playerCount} joueur${found.playerCount > 1 ? 's' : ''}`,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
                     </span>
                   </>
                 )}

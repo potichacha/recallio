@@ -6,6 +6,7 @@ import { useQuests } from '../api/quests'
 import { useReviewStats } from '../api/stats'
 import { Rico } from '../components/Rico'
 import { ErrorState } from '../components/states/ErrorState'
+import { LoadingState } from '../components/states/LoadingState'
 import { loadSessionSettings } from '../review/sessionSettings'
 import { DoorTiles } from './DoorTiles'
 import { DueReviewsCard } from './DueReviewsCard'
@@ -65,6 +66,8 @@ export function DashboardPage() {
         </div>
       </header>
 
+      {/* Les révisions du jour et la carte dominante arrivent ensemble : leur silhouette tient leur place. */}
+      {stats.isPending && <LoadingState label="Chargement de ton accueil…" shape="home" />}
       {due > 0 && <DueReviewsCard due={due} />}
 
       <div className="flex flex-col gap-3.5 md:gap-5 xl:col-start-1 xl:row-start-2 xl:flex-row">

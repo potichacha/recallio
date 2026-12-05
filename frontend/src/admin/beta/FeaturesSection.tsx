@@ -38,7 +38,7 @@ export function FeaturesSection({ features }: { features: BetaFeatures }) {
             compte les comptes actifs qui l’ont aujourd’hui. Les invités d’une partie à code n’ont
             pas de compte : leur ligne compte des places, sans part.
           </p>
-          <div className="rounded-2xl border border-line bg-surface p-4 shadow-sm">
+          <div className="rounded-2xl bg-surface p-4 shadow-relief">
             <HorizontalBars
               title="Part des comptes actifs par fonctionnalité"
               max={FULL}

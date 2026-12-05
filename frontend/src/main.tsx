@@ -1,9 +1,10 @@
 // Les polices du design system (ADR 0049), servies par l'application elle-même : aucun appel à Google Fonts (RGPD).
 import '@fontsource-variable/jetbrains-mono'
 import '@fontsource-variable/nunito'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { createQueryClient } from './api/queryClient'
 import { App } from './App'
 import { OidcSessionProvider } from './auth/OidcSessionProvider'
 import './index.css'
@@ -19,7 +20,7 @@ countVisit()
 // Le thème est déjà posé par public/theme.js ; reste à suivre le système s'il change pendant la visite.
 followSystemTheme()
 
-const queryClient = new QueryClient()
+const queryClient = createQueryClient()
 const root = document.getElementById('root')
 if (!root) {
   throw new Error('Élément #root introuvable dans index.html')

@@ -20,7 +20,7 @@ export function ScrollTable({
       role="region"
       aria-labelledby={id}
       tabIndex={0}
-      className="overflow-x-auto rounded-2xl border border-line bg-surface shadow-sm"
+      className="relative overflow-x-auto rounded-2xl bg-surface shadow-relief"
     >
       <table className="w-full text-sm">
         <caption id={id} className="sr-only">

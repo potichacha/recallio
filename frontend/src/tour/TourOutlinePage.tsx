@@ -2,6 +2,7 @@ import { FastForward } from '@phosphor-icons/react'
 import { EmptyState } from '../components/states/EmptyState'
 import { ErrorState } from '../components/states/ErrorState'
 import { LoadingState } from '../components/states/LoadingState'
+import { NotFoundState } from '../components/states/NotFoundState'
 import { Link, useParams } from 'react-router'
 import { ApiError } from '../api/errors'
 import { useTour, useTourProgress } from '../api/tour'
@@ -9,6 +10,8 @@ import { useSession } from '../auth/session'
 import { ChapterExercises } from './ChapterExercises'
 import { firstStepToDiscover, tourPath, tourSteps } from './tourSteps'
 import { button } from '../components/ui/button'
+import { PageHeader } from '../components/ui/PageHeader'
+import { heading, lead } from '../components/ui/typography'
 
 const PRIMARY_LINK = `self-start ${button()}`
 
@@ -27,20 +30,24 @@ export function TourOutlinePage() {
 
   if (tour.error instanceof ApiError && tour.error.status === 404) {
     return (
-      <section className="flex flex-col gap-3">
-        <h1 className="text-2xl font-bold">Sujet introuvable</h1>
-        <Link to="/subjects" className="text-brand hover:underline">
-          Retour aux sujets
-        </Link>
-      </section>
+      <NotFoundState
+        title="Sujet introuvable"
+        text="Ce sujet n’existe pas, ou n’a pas encore de Tour."
+        back={{ to: '/subjects', label: 'Retour aux sujets' }}
+      />
     )
   }
   if (tour.isError) {
     return (
-      <ErrorState message="Impossible de charger le Tour." onRetry={() => void tour.refetch()} />
+      <ErrorState
+        layout="page"
+        heading="h1"
+        message="Impossible de charger le Tour."
+        onRetry={() => void tour.refetch()}
+      />
     )
   }
-  if (!tour.data) return <LoadingState label="Chargement…" />
+  if (!tour.data) return <LoadingState label="Chargement du Tour…" shape="rows" />
 
   const { subjectTitle, domains } = tour.data
   // Commencer le Tour, c'est commencer par la première notion à découvrir : les bases connues sont sautées.
@@ -60,17 +67,15 @@ export function TourOutlinePage() {
 
   return (
     <section className="flex flex-col gap-6">
-      <Link
-        to={`/subjects/${encodeURIComponent(slug)}`}
-        className="text-sm text-brand hover:underline"
-      >
-        ← {subjectTitle}
-      </Link>
       <div className="flex flex-col gap-3">
-        <h1 className="text-2xl font-bold">Le Tour de {subjectTitle}</h1>
+        <PageHeader
+          back={{ to: '/learn', label: 'Retour à Apprendre' }}
+          eyebrow="Apprendre"
+          title={`Le Tour de ${subjectTitle}`}
+        />
         {first ? (
           <>
-            <p className="text-ink-muted">
+            <p className={`${lead()} text-ink-muted`}>
               Apprends {subjectTitle} pas à pas. Chaque page explique une notion et propose un
               programme à modifier et à exécuter.
             </p>
@@ -127,7 +132,7 @@ export function TourOutlinePage() {
           aria-labelledby={`tour-${domain.id}`}
           className="flex flex-col gap-3"
         >
-          <h2 id={`tour-${domain.id}`} className="text-lg font-semibold">
+          <h2 id={`tour-${domain.id}`} className={heading({ size: 'md' })}>
             {domain.title}
           </h2>
           {domain.chapters.map((chapter) => {
@@ -136,7 +141,7 @@ export function TourOutlinePage() {
               <details
                 key={chapter.id}
                 open={chapter.notions.some((notion) => notion.slug === current?.slug)}
-                className="rounded-xl bg-surface p-4 shadow-sm"
+                className="rounded-2xl bg-surface p-4 shadow-relief"
               >
                 <summary className="cursor-pointer">
                   <h3 className="inline font-medium text-ink-soft">{chapter.title}</h3>
@@ -153,7 +158,7 @@ export function TourOutlinePage() {
                       <li key={notion.slug}>
                         <Link
                           to={tourPath(slug, { notion: notion.slug, page: 1 })}
-                          className="text-brand-strong hover:underline"
+                          className="font-bold text-brand-strong underline underline-offset-2"
                         >
                           {notion.title}
                         </Link>

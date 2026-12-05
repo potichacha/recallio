@@ -5,6 +5,7 @@ import { Rico } from '../components/Rico'
 import { ShareButton } from '../components/ShareButton'
 import { ChallengeMarks } from './ChallengeMarks'
 import { dailyChallengeShareCard } from './dailyChallengeShare'
+import { heading } from '../components/ui/typography'
 
 const AVERAGE = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 })
 
@@ -51,9 +52,9 @@ function DayFigures({ stats, total }: { stats: DailyChallengeStats; total: numbe
   return (
     <section
       aria-labelledby="daily-figures-title"
-      className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-5 shadow-sm"
+      className="flex flex-col gap-3 rounded-2xl bg-surface p-5 shadow-relief"
     >
-      <h2 id="daily-figures-title" className="text-lg font-semibold">
+      <h2 id="daily-figures-title" className={heading({ size: 'md' })}>
         Les chiffres du jour
       </h2>
       <p className="text-ink-soft">

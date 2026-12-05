@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { useParams, useSearchParams } from 'react-router'
 import { useSubjects } from '../api/content'
 import { ApiError } from '../api/errors'
 import {
@@ -19,6 +19,8 @@ import {
 } from '../components/gradedAnswers'
 import { useCountdown } from '../components/useCountdown'
 import { button } from '../components/ui/button'
+import { heading } from '../components/ui/typography'
+import { PageHeader } from '../components/ui/PageHeader'
 
 const DATE = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium' })
 
@@ -51,7 +53,11 @@ export function MockExamPage() {
   const exam = start.data?.id === examId ? start.data : resumed.data
   return (
     <section className="flex flex-col gap-5">
-      <h1 className="text-2xl font-bold">Examen blanc : {title}</h1>
+      <PageHeader
+        back={{ to: '/practice', label: 'Retour à S’entraîner' }}
+        eyebrow="S’entraîner"
+        title={`Examen blanc : ${title}`}
+      />
       {graded ? (
         <Result graded={graded} exam={exam} onRestart={begin} restarting={start.isPending} />
       ) : exam && !exam.submitted ? (
@@ -65,9 +71,6 @@ export function MockExamPage() {
           alreadySubmitted={exam?.submitted ?? false}
         />
       )}
-      <Link to="/" className="self-start text-sm text-brand hover:underline">
-        Retour au tableau de bord
-      </Link>
     </section>
   )
 }
@@ -98,13 +101,13 @@ function Intro({
         Commencer l’examen
       </button>
       {error && (
-        <p role="alert">
+        <p role="alert" className="text-sm font-bold text-danger-strong">
           {error instanceof ApiError ? error.message : 'L’examen n’a pas pu commencer.'}
         </p>
       )}
       {history.data && history.data.length > 0 && (
         <section aria-labelledby="exam-history-title" className="flex flex-col gap-2">
-          <h2 id="exam-history-title" className="text-lg font-semibold">
+          <h2 id="exam-history-title" className={heading({ size: 'md' })}>
             Mes dernières notes
           </h2>
           <ul className="flex flex-col gap-1 text-sm">
@@ -168,7 +171,7 @@ function Running({
       </p>
       <ol className="flex flex-col gap-4">
         {exam.questions.map((question, index) => (
-          <li key={question.cardId} className="rounded-xl bg-surface p-4 shadow-sm">
+          <li key={question.cardId} className="rounded-2xl bg-surface p-4 shadow-relief">
             <GradedQuestion
               question={question}
               label={`Question ${index + 1} sur ${exam.questions.length}`}
@@ -186,7 +189,7 @@ function Running({
         Rendre ma copie
       </button>
       {submit.isError && (
-        <p role="alert">
+        <p role="alert" className="text-sm font-bold text-danger-strong">
           {submit.error instanceof ApiError
             ? submit.error.message
             : 'La copie n’a pas pu partir : réessaie.'}
@@ -224,7 +227,7 @@ function Result({
           const question = questions.get(correction.cardId)
           if (!question) return null
           return (
-            <li key={correction.cardId} className="rounded-xl bg-surface p-4 shadow-sm">
+            <li key={correction.cardId} className="rounded-2xl bg-surface p-4 shadow-relief">
               <GradedQuestion
                 question={question}
                 label={`Question ${index + 1} : ${correction.correct ? 'juste' : 'fausse'}`}

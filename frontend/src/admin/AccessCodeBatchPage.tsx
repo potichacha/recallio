@@ -11,6 +11,10 @@ import { ErrorState } from '../components/states/ErrorState'
 import { LoadingState } from '../components/states/LoadingState'
 import { button } from '../components/ui/button'
 import { ADMINS_ONLY, batchStatus, formatDay, plural } from './accessCodes/labels'
+import { heading } from '../components/ui/typography'
+import { AdminsOnly } from './AdminsOnly'
+import { NotFoundState } from '../components/states/NotFoundState'
+import { PageHeader } from '../components/ui/PageHeader'
 
 const HTTP_FORBIDDEN = 403
 const HTTP_NOT_FOUND = 404
@@ -69,7 +73,11 @@ function Revocation({ batch }: { batch: AccessCodeBatch }) {
           Annuler
         </button>
       </div>
-      {revoke.isError && <p role="alert">Le lot n’a pas pu être révoqué. Réessaie.</p>}
+      {revoke.isError && (
+        <p role="alert" className="text-sm font-bold text-danger-strong">
+          Le lot n’a pas pu être révoqué. Réessaie.
+        </p>
+      )}
     </div>
   )
 }
@@ -89,7 +97,7 @@ function BatchContent({ detail }: { detail: AccessCodeBatchDetail }) {
     <>
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {facts.map(({ label, value }) => (
-          <div key={label} className="flex flex-col gap-1 rounded-xl bg-surface p-4 shadow-sm">
+          <div key={label} className="flex flex-col gap-1 rounded-2xl bg-surface p-4 shadow-relief">
             <dt className="text-sm font-medium text-ink-muted">{label}</dt>
             <dd className="font-bold">{value}</dd>
           </div>
@@ -97,7 +105,7 @@ function BatchContent({ detail }: { detail: AccessCodeBatchDetail }) {
       </dl>
       <Revocation batch={batch} />
       <section aria-labelledby="codes-title" className="flex flex-col gap-3">
-        <h2 id="codes-title" className="text-xl font-semibold">
+        <h2 id="codes-title" className={heading({ size: 'md' })}>
           Codes
         </h2>
         <p className="text-sm text-ink-muted">
@@ -135,25 +143,32 @@ export function AccessCodeBatchPage() {
   const detail = useAccessCodeBatch(batchId)
   const status = detail.error instanceof ApiError ? detail.error.status : undefined
 
-  if (status === HTTP_FORBIDDEN) return <p role="alert">{ADMINS_ONLY}</p>
+  if (status === HTTP_FORBIDDEN) return <AdminsOnly message={ADMINS_ONLY} />
 
   const back = (
-    <Link to={BATCHES_PATH} className="self-start text-sm text-brand hover:underline">
+    <Link
+      to={BATCHES_PATH}
+      className="self-start text-sm font-extrabold text-brand-strong underline underline-offset-2"
+    >
       Retour aux lots
     </Link>
   )
   if (status === HTTP_NOT_FOUND) {
     return (
-      <div className="flex flex-col gap-4">
-        <h1 className="text-2xl font-bold">Lot introuvable</h1>
-        <p className="text-ink-muted">Ce lot n’existe pas.</p>
-        {back}
-      </div>
+      <NotFoundState
+        title="Lot introuvable"
+        text="Ce lot n’existe pas."
+        back={{ to: BATCHES_PATH, label: 'Retour aux lots' }}
+      />
     )
   }
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-bold">{detail.data?.batch.label ?? 'Lot de codes'}</h1>
+      <PageHeader
+        title={detail.data?.batch.label ?? 'Lot de codes'}
+        eyebrow="Codes d’accès"
+        back={{ to: BATCHES_PATH, label: 'Retour aux lots' }}
+      />
       {detail.isError ? (
         <ErrorState message="Impossible de charger le lot." onRetry={() => void detail.refetch()} />
       ) : !detail.data ? (

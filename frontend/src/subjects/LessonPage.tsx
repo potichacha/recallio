@@ -1,10 +1,12 @@
 import { ErrorState } from '../components/states/ErrorState'
+import { NotFoundState } from '../components/states/NotFoundState'
 import { LoadingState } from '../components/states/LoadingState'
 import { Link, useParams } from 'react-router'
 import { useNotionLesson, useSubject } from '../api/content'
 import { ApiError } from '../api/errors'
 import { Markdown } from '../components/Markdown'
 import { button } from '../components/ui/button'
+import { PageHeader } from '../components/ui/PageHeader'
 import { practicePath } from '../practice/practicePath'
 
 /**
@@ -18,27 +20,35 @@ export function LessonPage() {
   const course = `/subjects/${encodeURIComponent(slug)}/course`
   const notFound = lesson.error instanceof ApiError && lesson.error.status === 404
 
+  const back = { to: course, label: `Le cours de ${subject.data?.title ?? 'ce sujet'}` }
+
+  if (notFound) {
+    return (
+      <NotFoundState
+        title="Notion introuvable"
+        text="Cette notion n’est pas dans le cours de ce sujet."
+        back={back}
+      />
+    )
+  }
+  if (lesson.isError) {
+    return (
+      <ErrorState
+        layout="page"
+        heading="h1"
+        message="Impossible de charger la leçon."
+        onRetry={() => void lesson.refetch()}
+      />
+    )
+  }
   return (
     <article className="flex flex-col gap-5">
-      <Link to={course} className="self-start text-sm text-brand hover:underline">
-        ← Le cours de {subject.data?.title ?? 'ce sujet'}
-      </Link>
       {lesson.isPending && <LoadingState label="Chargement de la leçon…" />}
-      {notFound && <h1 className="text-2xl font-bold">Notion introuvable</h1>}
-      {lesson.isError && !notFound && (
-        <ErrorState
-          message="Impossible de charger la leçon."
-          onRetry={() => void lesson.refetch()}
-        />
-      )}
       {lesson.data && (
         <>
-          <header className="flex flex-col gap-1">
-            <p className="text-sm text-ink-muted">{lesson.data.chapterTitle}</p>
-            <h1 className="text-2xl font-bold">{lesson.data.title}</h1>
-          </header>
+          <PageHeader back={back} eyebrow={lesson.data.chapterTitle} title={lesson.data.title} />
           {lesson.data.lesson ? (
-            <div className="rounded-xl border border-line bg-surface p-5 shadow-sm">
+            <div className="rounded-2xl bg-surface p-5 shadow-relief">
               <Markdown>{lesson.data.lesson}</Markdown>
             </div>
           ) : (
@@ -66,7 +76,7 @@ export function LessonPage() {
             {lesson.data.previous ? (
               <Link
                 to={`${course}/${encodeURIComponent(lesson.data.previous.slug)}`}
-                className="text-brand hover:underline"
+                className="font-extrabold text-brand-strong underline underline-offset-2"
               >
                 ← {lesson.data.previous.title}
               </Link>
@@ -76,7 +86,7 @@ export function LessonPage() {
             {lesson.data.next && (
               <Link
                 to={`${course}/${encodeURIComponent(lesson.data.next.slug)}`}
-                className="text-brand hover:underline"
+                className="font-extrabold text-brand-strong underline underline-offset-2"
               >
                 {lesson.data.next.title} →
               </Link>

@@ -71,7 +71,7 @@ export function ReportButton({ target }: { target: ReportTarget }) {
           onChange={(event) => setComment(event.target.value)}
           maxLength={MAX_COMMENT_LENGTH}
           rows={3}
-          className="rounded-lg border border-line-strong px-3 py-2"
+          className="min-h-11 rounded-xl border-2 border-line-strong px-3 py-2"
         />
       </label>
       <div className="flex gap-2">

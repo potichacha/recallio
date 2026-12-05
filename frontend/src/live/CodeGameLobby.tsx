@@ -12,7 +12,7 @@ import {
   formatCode,
   JOIN_GAME_PATH,
   joinPathWithCode,
-  listTitles,
+  subjectTitles,
   PLAY_PATH,
   saveGameSettings,
   type GameSettings,
@@ -137,9 +137,13 @@ function CodeCard({
 function SettingsSummary({ game, titles }: { game: LiveGame; titles: string }) {
   return (
     <p className="font-bold text-ink-soft">
-      {titles}
-      {game.settings &&
-        ` · ${game.settings.questionCount} questions · ${game.settings.questionSeconds} s par question`}
+      {[
+        titles,
+        game.settings &&
+          `${game.settings.questionCount} questions · ${game.settings.questionSeconds} s par question`,
+      ]
+        .filter(Boolean)
+        .join(' · ')}
     </p>
   )
 }
@@ -155,9 +159,7 @@ export function CodeGameLobby({ game, me }: { game: LiveGame; me: string | undef
   const start = useStartLiveGame(game.id)
   const [pending, setPending] = useState<GameSettings>()
   const isHost = me !== undefined && me === game.hostId
-  const titleOf = (slug: string) =>
-    subjects.data?.find((subject) => subject.slug === slug)?.title ?? slug
-  const titles = listTitles(game.subjects.map(titleOf))
+  const titles = subjectTitles(game.subjects, subjects.data) ?? ''
 
   // Ce que l'hôte vient de choisir s'affiche sans attendre le serveur, qui le confirme à tous par le WebSocket.
   const current: GameSettings = {

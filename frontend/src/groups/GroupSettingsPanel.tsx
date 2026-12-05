@@ -9,6 +9,7 @@ import {
   type LeaderboardVisibility,
 } from '../api/groups'
 import { button } from '../components/ui/button'
+import { heading } from '../components/ui/typography'
 
 const FORMAT_LABELS: Record<CardType, string> = {
   FLASHCARD: 'Questions techniques',
@@ -39,9 +40,9 @@ export function GroupSettingsPanel({ group }: { group: Group }) {
   return (
     <section
       aria-labelledby="settings-title"
-      className="flex flex-col gap-3 rounded-xl bg-surface p-4 shadow-sm"
+      className="flex flex-col gap-3 rounded-2xl bg-surface p-4 shadow-relief"
     >
-      <h2 id="settings-title" className="text-lg font-semibold">
+      <h2 id="settings-title" className={heading({ size: 'md' })}>
         Réglages
       </h2>
       {editing ? (
@@ -59,7 +60,7 @@ export function GroupSettingsPanel({ group }: { group: Group }) {
               <button
                 type="button"
                 onClick={() => setEditing(true)}
-                className="text-sm font-medium text-brand hover:underline"
+                className="text-sm font-medium font-extrabold text-brand-strong underline underline-offset-2"
               >
                 Modifier les réglages
               </button>
@@ -208,7 +209,7 @@ function SettingsForm({ group, onDone }: { group: Group; onDone: () => void }) {
           // Champ vidé : NaN, affiché vide ; `required` empêche alors l'enregistrement.
           value={Number.isNaN(draft.dailyGoal) ? '' : draft.dailyGoal}
           onChange={(event) => setDraft({ ...draft, dailyGoal: event.target.valueAsNumber })}
-          className="w-28 rounded-lg border border-line-strong px-3 py-2"
+          className="w-28 min-h-11 rounded-xl border-2 border-line-strong px-3 py-2"
         />
       </label>
 
@@ -236,7 +237,7 @@ function SettingsForm({ group, onDone }: { group: Group; onDone: () => void }) {
         </button>
       </div>
       {update.isError && (
-        <p role="alert">
+        <p role="alert" className="text-sm font-bold text-danger-strong">
           {update.error instanceof ApiError
             ? update.error.message
             : "Les réglages n'ont pas pu être enregistrés."}

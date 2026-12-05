@@ -107,7 +107,7 @@ describe('ProgressPage (ADR 0077)', () => {
     renderAt('/progress', signedIn())
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Ta progression' })).toBeVisible()
-    expect(screen.getByRole('link', { name: '← Accueil' })).toHaveAttribute('href', '/')
+    expect(screen.getByRole('link', { name: 'Retour à l’accueil' })).toHaveAttribute('href', '/')
   })
 
   it('shows the goal of the day as a ring', async () => {

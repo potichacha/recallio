@@ -7,6 +7,7 @@ import {
   type PublicProfileSettings,
 } from '../api/publicProfile'
 import { button } from './ui/button'
+import { heading } from './ui/typography'
 
 /** Le profil public de compétences (ADR 0043) : privé par défaut, public ou privé de nouveau à tout moment. */
 export function PublicProfileForm() {
@@ -32,7 +33,7 @@ function SettingsForm({ settings }: { settings: PublicProfileSettings }) {
       aria-labelledby="public-profile-title"
       className="flex max-w-md flex-col gap-4"
     >
-      <h2 id="public-profile-title" className="text-lg font-semibold">
+      <h2 id="public-profile-title" className={heading({ size: 'md' })}>
         Profil public
       </h2>
       <p className="text-sm text-ink-muted">
@@ -56,7 +57,7 @@ function SettingsForm({ settings }: { settings: PublicProfileSettings }) {
             maxLength={30}
             pattern="[a-z0-9][a-z0-9\-]*[a-z0-9]"
             title="Minuscules, chiffres et tirets, sans tiret au début ni à la fin"
-            className="w-full rounded-lg border border-line-strong px-3 py-2"
+            className="w-full min-h-11 rounded-xl border-2 border-line-strong px-3 py-2"
           />
         </span>
       </div>
@@ -77,7 +78,7 @@ function SettingsForm({ settings }: { settings: PublicProfileSettings }) {
         </p>
       )}
       {update.isError && (
-        <p role="alert">
+        <p role="alert" className="text-sm font-bold text-danger-strong">
           {update.error instanceof ApiError
             ? update.error.message
             : "Le profil public n'a pas pu être enregistré."}

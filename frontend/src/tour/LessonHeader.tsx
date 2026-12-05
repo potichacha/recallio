@@ -7,6 +7,7 @@ import { SegmentedProgress } from '../components/ui/SegmentedProgress'
  * en segments. Un lecteur d'écran lit la position dans le nom de l'image ; sur un écran large, elle s'écrit aussi.
  *
  * @param quitTo où mène la croix
+ * @param quitLabel ce que dit la croix à un lecteur d'écran : l'essai sans compte reprend cet en-tête
  * @param position « Page 2 sur 4 », ou « Question 3 sur 8 »
  * @param total le nombre de pages, ou de questions
  * @param done celles qui sont faites
@@ -15,6 +16,7 @@ import { SegmentedProgress } from '../components/ui/SegmentedProgress'
  */
 export function LessonHeader({
   quitTo,
+  quitLabel = 'Quitter la leçon',
   position,
   total,
   done,
@@ -22,6 +24,7 @@ export function LessonHeader({
   written = false,
 }: {
   quitTo: string
+  quitLabel?: string
   position: string
   total: number
   done: number
@@ -32,7 +35,7 @@ export function LessonHeader({
     <header className="flex items-center gap-3 md:gap-4">
       <Link
         to={quitTo}
-        aria-label="Quitter la leçon"
+        aria-label={quitLabel}
         className="-ml-2.5 flex size-11 shrink-0 items-center justify-center rounded-full text-ink-soft hover:bg-surface-muted"
       >
         <X weight="bold" aria-hidden className="size-6" />

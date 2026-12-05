@@ -572,10 +572,7 @@ describe('a code game (ADR 0080)', () => {
       )
 
       expect(await screen.findByRole('heading', { name: 'Partie live : Java' })).toBeInTheDocument()
-      expect(screen.getByRole('link', { name: '← Le groupe' })).toHaveAttribute(
-        'href',
-        '/groups/g1',
-      )
+      expect(screen.getByRole('link', { name: 'Le groupe' })).toHaveAttribute('href', '/groups/g1')
       expect(screen.getByRole('button', { name: 'Démarrer la partie' })).toBeInTheDocument()
     })
   })

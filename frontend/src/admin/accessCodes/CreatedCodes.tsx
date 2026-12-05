@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { CreatedAccessCodeBatch } from '../../api/accessCodes'
 import { button } from '../../components/ui/button'
 import { plural } from './labels'
+import { heading } from '../../components/ui/typography'
 
 /**
  * Les codes d'un lot qui vient d'être créé (ADR 0079) : le serveur ne les rend que cette fois, et n'en garde que
@@ -42,7 +43,7 @@ export function CreatedCodes({
         id="created-codes-title"
         ref={title}
         tabIndex={-1}
-        className="text-xl font-semibold focus-visible:outline-none"
+        className={`${heading({ size: 'md' })} focus-visible:outline-none`}
       >
         {plural(count, 'code')} créé{count > 1 ? 's' : ''} pour « {created.batch.label} »
       </h2>

@@ -29,6 +29,7 @@ import { answerFeedback } from '../review/feedback'
 import { ChallengeMarks } from './ChallengeMarks'
 import { DailyChallengeResult } from './DailyChallengeResult'
 import { dailyChallengePath } from './dailyChallengeShare'
+import { PageHeader } from '../components/ui/PageHeader'
 
 const PRIMARY = `self-start ${button()}`
 
@@ -45,7 +46,11 @@ export function DailyChallengePage() {
 
   return (
     <section className="flex flex-col gap-5">
-      <h1 className="text-2xl font-bold">Défi du jour : {title}</h1>
+      <PageHeader
+        back={{ to: '/play', label: 'Retour à Jouer' }}
+        eyebrow="Jouer"
+        title={`Défi du jour : ${title}`}
+      />
       {session.status === 'loading' ? (
         <LoadingState label="Chargement du défi…" shape="card" />
       ) : session.status === 'authenticated' ? (
@@ -74,7 +79,7 @@ function VisitorIntro({
   onLogin: (returnTo?: string) => void
 }) {
   return (
-    <div className="flex flex-col items-start gap-4 rounded-2xl border border-line bg-surface p-5 shadow-sm">
+    <div className="flex flex-col items-start gap-4 rounded-2xl bg-surface p-5 shadow-relief">
       <p className="text-ink-soft">Chaque jour, un nouveau défi en {title}.</p>
       <ul className="flex flex-col gap-2">
         {RULES.map(({ icon: Icon, text }) => (
@@ -205,7 +210,7 @@ function QuestionCard({
   return (
     <form
       onSubmit={submit}
-      className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-5 shadow-sm"
+      className="flex flex-col gap-4 rounded-2xl bg-surface p-5 shadow-relief"
     >
       <GradedQuestion
         question={question}

@@ -22,6 +22,7 @@ import { answerFeedback } from './feedback'
 import { formatDelay } from './formatDelay'
 import { ReviewCard } from './ReviewCard'
 import type { SessionMinutes } from './sessionSettings'
+import { NotFoundState } from '../components/states/NotFoundState'
 
 const MINUTE_MS = 60_000
 const CLOCK_TICK_MS = 1_000
@@ -89,9 +90,16 @@ export function ReviewSession({
     const missing = filter.group ? 'groupe' : filter.theme ? 'thème' : 'sujet'
     // Un sujet introuvable n'est pas une panne : rien à réessayer.
     return notFound ? (
-      <p role="alert">Ce {missing} est introuvable.</p>
+      <div role="alert">
+        <NotFoundState
+          title={`Ce ${missing} est introuvable.`}
+          back={{ to: '/review', label: 'Retour aux révisions' }}
+        />
+      </div>
     ) : (
       <ErrorState
+        layout="page"
+        heading="h1"
         message="Impossible de charger les cartes à réviser."
         onRetry={() => void queue.refetch()}
       />
@@ -247,7 +255,7 @@ function SessionSummary({
   return (
     <section
       aria-label="Bilan de la session"
-      className="relative flex flex-col gap-4 rounded-2xl bg-surface p-5 shadow-sm"
+      className="relative flex flex-col gap-4 rounded-2xl bg-surface p-5 shadow-relief"
     >
       {/* Une session sans faute se fête. */}
       {worked && tally.recalled === tally.reviewed && <Celebration />}

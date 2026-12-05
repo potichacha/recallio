@@ -15,6 +15,9 @@ import { TEXT_LINK } from '../legal/textLink'
 import { CreatedCodes } from './accessCodes/CreatedCodes'
 import { ADMINS_ONLY, batchStatus, formatDay } from './accessCodes/labels'
 import { NewBatchForm } from './accessCodes/NewBatchForm'
+import { heading, lead } from '../components/ui/typography'
+import { AdminsOnly } from './AdminsOnly'
+import { PageHeader } from '../components/ui/PageHeader'
 
 const HTTP_FORBIDDEN = 403
 const CELL = 'px-3 py-2 text-left align-top'
@@ -50,25 +53,28 @@ export function AccessCodeBatchesPage() {
   const refused =
     (batches.error instanceof ApiError && batches.error.status === HTTP_FORBIDDEN) ||
     (profile.data !== undefined && !profile.data.roles.includes('admin'))
-  if (refused) return <p role="alert">{ADMINS_ONLY}</p>
+  if (refused) return <AdminsOnly message={ADMINS_ONLY} />
   // Le formulaire attend de savoir que le compte est un admin : il ne passe pas sous les yeux d'un autre.
   const admin = batches.data !== undefined || profile.data?.roles.includes('admin') === true
 
   return (
     <div className="flex flex-col gap-8">
-      <header className="flex flex-col gap-2">
-        <h1 className="text-2xl font-bold">Codes d’accès</h1>
-        <p className="text-ink-muted">
+      <PageHeader
+        title="Codes d’accès"
+        eyebrow="Administration"
+        back={{ to: '/profile', label: 'Retour au profil' }}
+      >
+        <p className={`${lead()} text-ink-muted`}>
           Un code ouvre Recallio Plus, ou le prolonge, pour le compte qui l’entre. Les codes d’un
           lot ne sont lisibles qu’à sa création.
         </p>
-      </header>
+      </PageHeader>
 
       {created && <CreatedCodes created={created} onDismiss={() => setCreated(undefined)} />}
       {admin && <NewBatchForm onCreated={setCreated} />}
 
       <section aria-labelledby="batches-title" className="flex flex-col gap-3">
-        <h2 id="batches-title" className="text-xl font-semibold">
+        <h2 id="batches-title" className={heading({ size: 'md' })}>
           Lots
         </h2>
         {batches.isError ? (
@@ -85,7 +91,13 @@ export function AccessCodeBatchesPage() {
           />
         ) : (
           <>
-            <div className="overflow-x-auto rounded-xl bg-surface shadow-sm">
+            {/* La zone défile de côté sur un téléphone : elle prend le focus, pour se parcourir au clavier. */}
+            <div
+              role="region"
+              aria-labelledby="batches-title"
+              tabIndex={0}
+              className="relative overflow-x-auto rounded-2xl bg-surface shadow-relief"
+            >
               <table className="w-full min-w-[36rem] text-sm">
                 <thead className="text-ink-muted">
                   <tr>
@@ -137,7 +149,10 @@ export function AccessCodeBatchesPage() {
         )}
       </section>
 
-      <Link to="/profile" className="self-start text-sm text-brand hover:underline">
+      <Link
+        to="/profile"
+        className="self-start text-sm font-extrabold text-brand-strong underline underline-offset-2"
+      >
         Retour au profil
       </Link>
     </div>

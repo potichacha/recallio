@@ -16,6 +16,7 @@ import { ActivityCalendar } from './ActivityCalendar'
 import { ChapterPath } from './ChapterPath'
 import { QuestsPanel } from './QuestsPanel'
 import { SubjectProgressList } from './SubjectProgressList'
+import { PageHeader } from '../components/ui/PageHeader'
 
 const plural = (count: number, word: string) => `${count} ${word}${count > 1 ? 's' : ''}`
 
@@ -45,14 +46,9 @@ export function ProgressPage() {
 
   return (
     <section className="flex flex-col gap-4">
-      <header className="flex flex-col gap-1">
-        <Link to="/" className="self-start text-sm font-bold text-brand-strong hover:underline">
-          ← Accueil
-        </Link>
-        <h1 className="text-2xl font-black">Ta progression</h1>
-      </header>
+      <PageHeader title="Ta progression" back={{ to: '/', label: 'Retour à l’accueil' }} />
 
-      {stats.isPending && <LoadingState label="Chargement de ta progression…" />}
+      {stats.isPending && <LoadingState label="Chargement de ta progression…" shape="rows" />}
       {stats.isError && (
         <ErrorState
           message="Impossible de charger tes statistiques."

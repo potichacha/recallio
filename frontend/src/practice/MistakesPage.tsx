@@ -5,6 +5,8 @@ import { Link, useParams } from 'react-router'
 import { useCatalogSubjects } from '../api/content'
 import { checkMistakeAnswer, useMistakes } from '../api/mistakes'
 import { PracticeDeck } from './PracticeDeck'
+import { PageHeader } from '../components/ui/PageHeader'
+import { lead } from '../components/ui/typography'
 
 /**
  * Le carnet d'erreurs d'un sujet (ADR 0057) : les cartes ratées ces sept derniers jours et pas réussies depuis, à
@@ -19,6 +21,8 @@ export function MistakesPage() {
   if (mistakes.isError) {
     return (
       <ErrorState
+        layout="page"
+        heading="h1"
         message="Impossible de charger tes erreurs."
         onRetry={() => void mistakes.refetch()}
       />
@@ -29,13 +33,16 @@ export function MistakesPage() {
   const { cards } = mistakes.data
   return (
     <section className="flex flex-col gap-5">
-      <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-bold">Mes erreurs de la semaine : {title}</h1>
-        <p className="text-sm text-ink-muted">
+      <PageHeader
+        back={{ to: '/practice', label: 'Retour à S’entraîner' }}
+        eyebrow="S’entraîner"
+        title={`Mes erreurs de la semaine : ${title}`}
+      >
+        <p className={`${lead()} text-ink-muted`}>
           Les cartes que tu as ratées ces sept derniers jours, sans les avoir réussies depuis. Rien
           n’est enregistré : elles reviendront aussi dans tes révisions.
         </p>
-      </header>
+      </PageHeader>
       {cards.length === 0 && (
         <EmptyState
           title="Aucune erreur à revoir cette semaine."
@@ -52,7 +59,7 @@ export function MistakesPage() {
       />
       <Link
         to={`/review?subject=${encodeURIComponent(slug)}`}
-        className="self-start text-sm text-brand hover:underline"
+        className="self-start text-sm font-extrabold text-brand-strong underline underline-offset-2"
       >
         Revenir aux révisions
       </Link>

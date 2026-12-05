@@ -5,6 +5,9 @@ import { Link, useParams, useSearchParams } from 'react-router'
 import { ApiError } from '../api/errors'
 import { checkPracticeAnswer, usePractice } from '../api/practice'
 import { PracticeDeck } from './PracticeDeck'
+import { NotFoundState } from '../components/states/NotFoundState'
+import { PageHeader } from '../components/ui/PageHeader'
+import { lead } from '../components/ui/typography'
 
 /**
  * S'entraîner sur une notion (ADR 0038) : toutes ses cartes, une à une, les formats mêlés. Rien n'est enregistré : la
@@ -22,17 +25,18 @@ export function PracticePage() {
 
   if (practice.error instanceof ApiError && practice.error.status === 404) {
     return (
-      <section className="flex flex-col gap-3">
-        <h1 className="text-2xl font-bold">Notion introuvable</h1>
-        <Link to={subjectPath} className="text-brand hover:underline">
-          Retour au sujet
-        </Link>
-      </section>
+      <NotFoundState
+        title="Notion introuvable"
+        text="Cette notion n’est pas dans ce sujet."
+        back={{ to: subjectPath, label: 'Retour au sujet' }}
+      />
     )
   }
   if (practice.isError) {
     return (
       <ErrorState
+        layout="page"
+        heading="h1"
         message="Impossible de charger l’entraînement."
         onRetry={() => void practice.refetch()}
       />
@@ -43,12 +47,11 @@ export function PracticePage() {
   const { notionTitle, cards } = practice.data
   return (
     <section className="flex flex-col gap-5">
-      <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-bold">S’entraîner : {notionTitle}</h1>
-        <p className="text-sm text-ink-muted">
+      <PageHeader eyebrow="S’entraîner" title={`S’entraîner : ${notionTitle}`}>
+        <p className={`${lead()} text-ink-muted`}>
           Rien n’est enregistré : ces cartes reviendront dans tes révisions, une par jour.
         </p>
-      </header>
+      </PageHeader>
       {cards.length === 0 && (
         <EmptyState title="Cette notion n’a pas encore de cartes." pose="thinking" />
       )}
@@ -59,7 +62,10 @@ export function PracticePage() {
         startAt={params.get('card')}
         doneLabel="Entraînement terminé !"
       />
-      <Link to={back.to} className="self-start text-sm text-brand hover:underline">
+      <Link
+        to={back.to}
+        className="self-start text-sm font-extrabold text-brand-strong underline underline-offset-2"
+      >
         {back.label}
       </Link>
     </section>

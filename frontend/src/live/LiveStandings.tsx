@@ -1,5 +1,6 @@
 import { ShareButton } from '../components/ShareButton'
 import type { LiveStanding } from '../api/live'
+import { heading } from '../components/ui/typography'
 
 const RANK_LABELS = ['1er', '2e', '3e']
 
@@ -24,8 +25,11 @@ export function LiveStandings({
       : standings.filter((standing, index) => index < limit || standing.userId === me)
 
   return (
-    <section aria-label={title} className="flex flex-col gap-2 rounded-xl bg-surface p-4 shadow-sm">
-      <h2 className="text-lg font-semibold">{title}</h2>
+    <section
+      aria-label={title}
+      className="flex flex-col gap-2 rounded-2xl bg-surface p-4 shadow-relief"
+    >
+      <h2 className={heading({ size: 'md' })}>{title}</h2>
       <ol className="flex flex-col gap-1">
         {shown.map((standing) => (
           <li
@@ -85,7 +89,7 @@ export function LivePodium({
   const podium = standings.filter((standing) => standing.rank <= RANK_LABELS.length)
   return (
     <section aria-label="Podium" className="flex flex-col gap-2">
-      <h2 className="text-lg font-semibold">Podium</h2>
+      <h2 className={heading({ size: 'md' })}>Podium</h2>
       <ol className="grid gap-2 sm:grid-cols-3">
         {podium.map((standing) => (
           <li

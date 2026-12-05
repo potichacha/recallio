@@ -97,6 +97,7 @@ function Body({
   if (check.isError) {
     return (
       <ErrorState
+        layout="page"
         message="Impossible de charger le test de niveau."
         onRetry={() => void check.refetch()}
       />

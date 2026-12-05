@@ -58,9 +58,9 @@ export function DailyChallengeSection() {
             <li key={summary.subjectSlug}>
               <Link
                 to={dailyChallengePath(summary.subjectSlug)}
-                className="flex h-full items-center justify-between gap-3 rounded-xl border border-line bg-surface p-4 shadow-sm hover:border-brand-line"
+                className="flex h-full items-center justify-between gap-3 rounded-2xl bg-surface p-4 shadow-relief hover:bg-surface-muted"
               >
-                <span className="text-lg font-semibold">{summary.subjectTitle}</span>{' '}
+                <span className={heading({ size: 'md' })}>{summary.subjectTitle}</span>{' '}
                 <ChallengeState summary={summary} />
               </Link>
             </li>

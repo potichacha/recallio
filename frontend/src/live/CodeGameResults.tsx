@@ -9,7 +9,7 @@ import { Rico } from '../components/Rico'
 import { ShareButton } from '../components/ShareButton'
 import { button } from '../components/ui/button'
 import { eyebrow } from '../components/ui/typography'
-import { gamePath, JOIN_GAME_PATH, listTitles, PLAY_PATH } from '../play/codeGameSettings'
+import { gamePath, JOIN_GAME_PATH, PLAY_PATH } from '../play/codeGameSettings'
 import { gameShareCard } from './gameShareCard'
 import { points, rankLabel } from './liveText'
 import { GuestMark, PlayerAvatar } from './PlayerAvatar'
@@ -60,13 +60,14 @@ export function CodeGameResults({
   game,
   me,
   guest = false,
-  subjectTitle,
+  subjects,
   celebrate,
 }: {
   game: LiveGame
   me: string | undefined
   guest?: boolean
-  subjectTitle: (slug: string) => string
+  /** Les sujets de la partie, en une phrase (« Java et Go ») ; vide tant que le catalogue charge. */
+  subjects: string
   celebrate: boolean
 }) {
   const navigate = useNavigate()
@@ -84,7 +85,6 @@ export function CodeGameResults({
   const total = game.round?.total ?? 0
   const podium = standings.slice(0, PODIUM_SIZE)
   const others = standings.slice(PODIUM_SIZE)
-  const subjects = listTitles(game.subjects.map(subjectTitle))
   const isHost = me !== undefined && me === game.hostId
 
   const title = () => {

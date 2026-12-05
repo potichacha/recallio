@@ -1,3 +1,4 @@
+import { EmptyState } from '../components/states/EmptyState'
 import { LoadingState } from '../components/states/LoadingState'
 import type { ReactNode } from 'react'
 import { useLocation } from 'react-router'
@@ -14,17 +15,21 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   }
   if (session.status === 'anonymous') {
     return (
-      <section className="flex flex-col items-start gap-4">
-        <h1 className="text-2xl font-bold">Connexion requise</h1>
-        <p className="text-ink-muted">Connecte-toi pour accéder à cette page.</p>
+      <EmptyState
+        layout="page"
+        heading="h1"
+        pose="waving"
+        title="Connexion requise"
+        text="Connecte-toi pour accéder à cette page."
+      >
         <button
           type="button"
           onClick={() => session.login(location.pathname + location.search)}
-          className={button()}
+          className={button({ size: 'lg' })}
         >
           Se connecter
         </button>
-      </section>
+      </EmptyState>
     )
   }
   return children

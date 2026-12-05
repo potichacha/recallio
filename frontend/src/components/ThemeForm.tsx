@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { loadThemeChoice, saveThemeChoice, type ThemeChoice } from '../theme/theme'
+import { heading } from './ui/typography'
 
 const CHOICES: { value: ThemeChoice; label: string }[] = [
   { value: 'system', label: 'Comme mon appareil' },
@@ -17,7 +18,7 @@ export function ThemeForm() {
 
   return (
     <fieldset className="flex max-w-md flex-col gap-2">
-      <legend className="mb-1 text-lg font-semibold">Thème</legend>
+      <legend className={`mb-1 ${heading({ size: 'md' })}`}>Thème</legend>
       <p className="text-sm text-ink-muted">Clair ou sombre, sur cet appareil.</p>
       {CHOICES.map(({ value, label }) => (
         <label key={value} className="flex min-h-11 items-center gap-3">

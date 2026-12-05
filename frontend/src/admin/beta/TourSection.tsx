@@ -29,7 +29,7 @@ export function TourSection({ tour }: { tour: BetaTour }) {
           {tour.stops.map((stop) => (
             <div
               key={stop.subject}
-              className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4 shadow-sm"
+              className="flex flex-col gap-3 rounded-2xl bg-surface p-4 shadow-relief"
             >
               <h3 className="font-bold">{stop.title}</h3>
               <HorizontalBars

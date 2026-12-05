@@ -7,6 +7,7 @@ import { Markdown } from '../components/Markdown'
 import { useCountdown } from '../components/useCountdown'
 import { useShuffledChoices } from '../components/useShuffledChoices'
 import { button } from '../components/ui/button'
+import { heading } from '../components/ui/typography'
 
 const SECOND = 1000
 
@@ -39,7 +40,7 @@ export function LiveRoundView({
   }
 
   return (
-    <article className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-5 shadow-sm">
+    <article className="flex flex-col gap-4 rounded-2xl bg-surface p-5 shadow-relief">
       <header className="flex items-center justify-between gap-2 text-sm">
         <span className="font-medium text-brand">
           Question {round.index + 1} / {round.total}
@@ -86,7 +87,7 @@ export function LiveRoundView({
         )}
       </form>
       {answer.isError && (
-        <p role="alert">
+        <p role="alert" className="text-sm font-bold text-danger-strong">
           {answer.error instanceof ApiError
             ? answer.error.message
             : 'La réponse n’a pas pu être envoyée.'}
@@ -100,7 +101,7 @@ export function LiveRoundView({
       {reveal && (
         <div className="flex flex-col gap-2 border-t border-line pt-4">
           {myPoints !== undefined && (
-            <p className="text-lg font-semibold text-brand-strong">
+            <p className={`${heading({ size: 'md' })} text-brand-strong`}>
               {myPoints > 0 ? `+${myPoints} points` : 'Aucun point sur cette question'}
             </p>
           )}

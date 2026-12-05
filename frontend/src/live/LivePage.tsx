@@ -21,6 +21,8 @@ import { CodeGameView } from './CodeGameView'
 import type { Viewer } from './viewer'
 import { LiveRoundView } from './LiveRound'
 import { LivePodium, LiveStandings, SharePodium } from './LiveStandings'
+import { heading } from '../components/ui/typography'
+import { PageHeader } from '../components/ui/PageHeader'
 
 /** Entre deux questions, les premiers seulement (et soi-même) : la correction reste lisible. */
 const STANDINGS_DURING_GAME = 5
@@ -71,7 +73,7 @@ function NoSeat() {
   const location = useLocation()
   return (
     <section className="flex flex-col gap-3">
-      <h1 className="text-2xl font-black">Une partie se joue ici</h1>
+      <PageHeader title="Une partie se joue ici" eyebrow="Jouer" />
       <EmptyState
         title="Pour y entrer, il te faut son code à six chiffres."
         text="Demande-le à la personne qui l’a créée. Si tu y jouais avec ton compte, connecte-toi pour retrouver ta place."
@@ -240,10 +242,11 @@ function GroupGameView({ game, me }: { game: LiveGame; me: string | undefined })
 
   return (
     <section className="flex flex-col gap-4">
-      <Link to={`/groups/${game.groupId}`} className="text-sm text-brand hover:underline">
-        ← Le groupe
-      </Link>
-      <h1 className="text-2xl font-bold">Partie live : {subjectTitle}</h1>
+      <PageHeader
+        back={{ to: `/groups/${game.groupId}`, label: 'Le groupe' }}
+        eyebrow="Partie live"
+        title={`Partie live : ${subjectTitle}`}
+      />
       {game.status === 'LOBBY' && <Lobby game={game} me={me} />}
       {(game.status === 'QUESTION' || game.status === 'REVEAL') && game.round && (
         <LiveRoundView key={game.round.index} game={game} round={game.round} me={me} />
@@ -297,7 +300,7 @@ function ClosedMessage({
 }) {
   return (
     <section className="flex flex-col gap-3">
-      <h1 className="text-2xl font-black">{title}</h1>
+      <PageHeader title={title} eyebrow="Jouer" />
       <EmptyState title={detail} pose={pose}>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           {children}
@@ -345,7 +348,7 @@ function Lobby({ game, me }: { game: LiveGame; me: string | undefined }) {
         Démarrer la partie
       </button>
       {start.isError && (
-        <p role="alert">
+        <p role="alert" className="text-sm font-bold text-danger-strong">
           {start.error instanceof ApiError ? start.error.message : 'La partie n’a pas pu démarrer.'}
         </p>
       )}
@@ -358,9 +361,9 @@ function Players({ game, me }: { game: LiveGame; me: string | undefined }) {
   return (
     <section
       aria-labelledby="players-title"
-      className="flex flex-col gap-2 rounded-xl bg-surface p-4 shadow-sm"
+      className="flex flex-col gap-2 rounded-2xl bg-surface p-4 shadow-relief"
     >
-      <h2 id="players-title" className="text-lg font-semibold">
+      <h2 id="players-title" className={heading({ size: 'md' })}>
         Joueurs ({game.players.length})
       </h2>
       <ul className="flex flex-col gap-2">

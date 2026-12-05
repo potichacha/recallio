@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react'
 import { Link } from 'react-router'
+import { heading } from '../components/ui/typography'
 import { TEXT_LINK } from './textLink'
 
 /**
@@ -18,8 +19,8 @@ export function LegalPage({
   return (
     <article className="flex max-w-prose flex-col gap-8 pb-4 leading-relaxed text-ink-soft">
       <header className="flex flex-col gap-2">
-        <h1 className="text-3xl leading-tight font-bold text-ink">{title}</h1>
-        <p className="text-sm text-ink-muted">Dernière mise à jour : {updatedOn}.</p>
+        <h1 className={`${heading()} text-ink`}>{title}</h1>
+        <p className="text-sm font-bold text-ink-muted">Dernière mise à jour : {updatedOn}.</p>
       </header>
       {children}
     </article>
@@ -30,7 +31,7 @@ export function LegalSection({ title, children }: { title: string; children: Rea
   const id = useId()
   return (
     <section aria-labelledby={id} className="flex flex-col gap-3">
-      <h2 id={id} className="text-xl font-bold text-ink">
+      <h2 id={id} className={`${heading({ size: 'md' })} text-ink`}>
         {title}
       </h2>
       {children}
@@ -63,7 +64,7 @@ export function LegalTable({
       role="region"
       aria-labelledby={id}
       tabIndex={0}
-      className="overflow-x-auto rounded-xl border border-line bg-surface"
+      className="relative overflow-x-auto rounded-2xl bg-surface shadow-relief"
     >
       <table className="w-full min-w-[34rem] border-collapse text-left text-sm">
         <caption id={id} className="px-3 pt-3 pb-2 text-left font-bold text-ink">

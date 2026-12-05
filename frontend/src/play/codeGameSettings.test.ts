@@ -12,6 +12,7 @@ import {
   QUESTION_COUNTS,
   QUESTION_SECONDS,
   saveGameSettings,
+  subjectTitles,
   toggleGameSubject,
   validGameSettings,
 } from './codeGameSettings'
@@ -83,6 +84,23 @@ describe('the small texts of a game', () => {
     expect(listTitles(['Java'])).toBe('Java')
     expect(listTitles(['Java', 'Go'])).toBe('Java et Go')
     expect(listTitles(['Java', 'Go', 'Python'])).toBe('Java, Go et Python')
+  })
+
+  // Le serveur ne donne que l'identifiant d'un sujet : « java » ne s'affiche jamais à la place de « Java ».
+  it('names the subjects of a game from the catalogue, never by their identifier', () => {
+    const catalogue = [
+      { slug: 'java', title: 'Java' },
+      { slug: 'go', title: 'Go' },
+    ]
+
+    expect(subjectTitles(['java', 'go'], catalogue)).toBe('Java et Go')
+    // Un brouillon, que le catalogue ne montre pas à ce joueur : compté, pas nommé.
+    expect(subjectTitles(['java', 'rust'], catalogue)).toBe('Java et un autre sujet')
+    expect(subjectTitles(['java', 'rust', 'kotlin'], catalogue)).toBe('Java et 2 autres sujets')
+    expect(subjectTitles(['rust'], catalogue)).toBe('un sujet en préparation')
+    expect(subjectTitles(['rust', 'kotlin'], catalogue)).toBe('2 sujets en préparation')
+    // Tant que le catalogue charge, rien : pas d'identifiant en attendant un titre.
+    expect(subjectTitles(['java'], undefined)).toBeUndefined()
   })
 
   it('writes a rank, a score and a name after « de »', () => {

@@ -6,6 +6,8 @@ import { Link, useNavigate } from 'react-router'
 import { ApiError } from '../api/errors'
 import { useCreateGroup, useMyGroups } from '../api/groups'
 import { button } from '../components/ui/button'
+import { PageHeader } from '../components/ui/PageHeader'
+import { heading, lead } from '../components/ui/typography'
 
 const NAME_MAX_LENGTH = 60
 
@@ -15,8 +17,16 @@ export function GroupsPage() {
 
   return (
     <section className="flex flex-col gap-6">
-      <h1 className="text-2xl font-bold">Mes groupes</h1>
-      {groups.isPending && <LoadingState label="Chargement des groupes…" />}
+      <PageHeader
+        title="Mes groupes"
+        eyebrow="Jouer"
+        back={{ to: '/play', label: 'Retour à Jouer' }}
+      >
+        <p className={`${lead()} text-ink-muted`}>
+          Réviser les mêmes sujets, suivre le classement de la semaine, jouer en direct.
+        </p>
+      </PageHeader>
+      {groups.isPending && <LoadingState label="Chargement des groupes…" shape="rows" />}
       {groups.isError && (
         <ErrorState
           message="Impossible de charger tes groupes."
@@ -35,10 +45,10 @@ export function GroupsPage() {
             <li key={group.id}>
               <Link
                 to={`/groups/${group.id}`}
-                className="flex h-full flex-col gap-1 rounded-xl border border-line bg-surface p-4 shadow-sm hover:border-brand-line"
+                className="flex h-full flex-col gap-1 rounded-2xl bg-surface p-4 shadow-relief hover:bg-surface-muted"
               >
-                <span className="font-semibold">{group.name}</span>
-                <span className="text-sm text-ink-muted">
+                <span className="font-black">{group.name}</span>
+                <span className="text-sm font-bold text-ink-muted">
                   {group.memberCount} membre{group.memberCount > 1 ? 's' : ''}
                   {group.myRole === 'OWNER' && ' · Tu l’as créé'}
                 </span>
@@ -66,9 +76,9 @@ function CreateGroupForm() {
     <form
       onSubmit={submit}
       aria-labelledby="create-group-title"
-      className="flex max-w-md flex-col gap-3 rounded-xl bg-surface p-4 shadow-sm"
+      className="flex max-w-md flex-col gap-3 rounded-2xl bg-surface p-4 shadow-relief"
     >
-      <h2 id="create-group-title" className="text-lg font-semibold">
+      <h2 id="create-group-title" className={heading({ size: 'md' })}>
         Créer un groupe
       </h2>
       <label className="flex flex-col gap-1">
@@ -78,7 +88,7 @@ function CreateGroupForm() {
           onChange={(event) => setName(event.target.value)}
           maxLength={NAME_MAX_LENGTH}
           required
-          className="rounded-lg border border-line-strong px-3 py-2"
+          className="min-h-11 rounded-xl border-2 border-line-strong px-3 py-2"
         />
       </label>
       <button
@@ -89,7 +99,7 @@ function CreateGroupForm() {
         Créer
       </button>
       {create.isError && (
-        <p role="alert">
+        <p role="alert" className="text-sm font-bold text-danger-strong">
           {create.error instanceof ApiError
             ? create.error.message
             : "Le groupe n'a pas pu être créé."}

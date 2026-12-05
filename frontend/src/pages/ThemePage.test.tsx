@@ -59,7 +59,7 @@ describe('ThemePage', () => {
 
     renderAt('/themes/java-fondamentaux')
 
-    expect(await screen.findByRole('link', { name: '← Thèmes Java' })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: 'Thèmes Java' })).toHaveAttribute(
       'href',
       '/subjects/java',
     )

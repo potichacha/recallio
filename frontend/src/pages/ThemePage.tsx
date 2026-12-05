@@ -1,9 +1,11 @@
 import { ErrorState } from '../components/states/ErrorState'
+import { NotFoundState } from '../components/states/NotFoundState'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { useTheme, useThemeCards } from '../api/content'
 import { ApiError } from '../api/errors'
 import { CardItem } from './CardItem'
 import { button } from '../components/ui/button'
+import { PageHeader } from '../components/ui/PageHeader'
 
 export function ThemePage() {
   const { slug = '' } = useParams()
@@ -14,12 +16,11 @@ export function ThemePage() {
 
   if (theme.error instanceof ApiError && theme.error.status === 404) {
     return (
-      <section className="flex flex-col gap-3">
-        <h1 className="text-2xl font-bold">Thème introuvable</h1>
-        <Link to="/subjects" className="text-brand hover:underline">
-          Retour aux sujets
-        </Link>
-      </section>
+      <NotFoundState
+        title="Thème introuvable"
+        text="Ce thème n’existe pas, ou son sujet n’est pas encore publié."
+        back={{ to: '/subjects', label: 'Retour aux sujets' }}
+      />
     )
   }
 
@@ -27,23 +28,21 @@ export function ThemePage() {
 
   return (
     <section className="flex flex-col gap-4">
-      <Link
-        to={theme.data ? `/subjects/${theme.data.subjectSlug}` : '/subjects'}
-        className="text-sm text-brand hover:underline"
+      <PageHeader
+        back={{
+          to: theme.data ? `/subjects/${theme.data.subjectSlug}` : '/subjects',
+          label: theme.data ? `Thèmes ${theme.data.subjectTitle}` : 'Tous les sujets',
+        }}
+        eyebrow={theme.data?.subjectTitle}
+        title={theme.data?.title ?? 'Chargement…'}
       >
-        ← {theme.data ? `Thèmes ${theme.data.subjectTitle}` : 'Tous les sujets'}
-      </Link>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-col">
-          {theme.data && (
-            <span className="text-sm font-medium text-brand">{theme.data.subjectTitle}</span>
-          )}
-          <h1 className="text-2xl font-bold">{theme.data?.title ?? 'Chargement…'}</h1>
-        </div>
-        <Link to={`/review?theme=${encodeURIComponent(slug)}`} className={button({ size: 'sm' })}>
+        <Link
+          to={`/review?theme=${encodeURIComponent(slug)}`}
+          className={`self-start ${button({ size: 'sm' })}`}
+        >
           Réviser ce thème
         </Link>
-      </div>
+      </PageHeader>
       {cards.isError && (
         <ErrorState
           message="Impossible de charger les cartes."
@@ -65,7 +64,7 @@ export function ThemePage() {
                 type="button"
                 disabled={page === 0}
                 onClick={() => goTo(page - 1)}
-                className="rounded-lg px-3 py-1.5 text-brand-strong disabled:text-ink-faint"
+                className={button({ variant: 'secondary', size: 'sm' })}
               >
                 Précédent
               </button>
@@ -76,7 +75,7 @@ export function ThemePage() {
                 type="button"
                 disabled={page + 1 >= cards.data.totalPages}
                 onClick={() => goTo(page + 1)}
-                className="rounded-lg px-3 py-1.5 text-brand-strong disabled:text-ink-faint"
+                className={button({ variant: 'secondary', size: 'sm' })}
               >
                 Suivant
               </button>

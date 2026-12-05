@@ -25,6 +25,8 @@ import { SubjectPicker } from '../components/SubjectPicker'
 import { ThemeForm } from '../components/ThemeForm'
 import { TRACKS } from '../components/trackLabels'
 import { button } from '../components/ui/button'
+import { heading } from '../components/ui/typography'
+import { PageHeader } from '../components/ui/PageHeader'
 
 function timezones(current: string): string[] {
   const all = Intl.supportedValuesOf('timeZone')
@@ -50,7 +52,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
           onChange={(event) => setDisplayName(event.target.value)}
           maxLength={50}
           required
-          className="rounded-lg border border-line-strong px-3 py-2"
+          className="min-h-11 rounded-xl border-2 border-line-strong px-3 py-2"
         />
       </label>
       <div className="flex flex-col gap-1">
@@ -60,7 +62,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
             value={timezone}
             onChange={(event) => setTimezone(event.target.value)}
             aria-describedby="timezone-help"
-            className="rounded-lg border border-line-strong px-3 py-2"
+            className="min-h-11 rounded-xl border-2 border-line-strong px-3 py-2"
           >
             {timezones(profile.timezone).map((zone) => (
               <option key={zone} value={zone}>
@@ -78,7 +80,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
       </button>
       {update.isSuccess && <p role="status">Profil enregistré.</p>}
       {update.isError && (
-        <p role="alert">
+        <p role="alert" className="text-sm font-bold text-danger-strong">
           {update.error instanceof ApiError
             ? update.error.message
             : "Le profil n'a pas pu être enregistré."}
@@ -103,7 +105,7 @@ function FollowedSubjectsForm({ profile }: { profile: Profile }) {
       aria-labelledby="followed-subjects-title"
       className="flex max-w-md flex-col gap-4"
     >
-      <h2 id="followed-subjects-title" className="text-lg font-semibold">
+      <h2 id="followed-subjects-title" className={heading({ size: 'md' })}>
         Mes sujets
       </h2>
       <p className="text-sm text-ink-muted">
@@ -119,7 +121,11 @@ function FollowedSubjectsForm({ profile }: { profile: Profile }) {
         Enregistrer mes sujets
       </button>
       {follow.isSuccess && <p role="status">Sujets enregistrés.</p>}
-      {follow.isError && <p role="alert">Tes sujets n’ont pas pu être enregistrés.</p>}
+      {follow.isError && (
+        <p role="alert" className="text-sm font-bold text-danger-strong">
+          Tes sujets n’ont pas pu être enregistrés.
+        </p>
+      )}
     </form>
   )
 }
@@ -134,7 +140,7 @@ function TracksForm({ profile }: { profile: Profile }) {
   if (profile.followedSubjects.length === 0) return null
   return (
     <section aria-labelledby="tracks-title" className="flex max-w-md flex-col gap-4">
-      <h2 id="tracks-title" className="text-lg font-semibold">
+      <h2 id="tracks-title" className={heading({ size: 'md' })}>
         Mes parcours
       </h2>
       <dl className="flex flex-col gap-1 text-sm text-ink-muted">
@@ -154,7 +160,7 @@ function TracksForm({ profile }: { profile: Profile }) {
             onChange={(event) =>
               choose.mutate({ subject: slug, track: event.target.value as LearningTrack })
             }
-            className="rounded-lg border border-line-strong px-3 py-2"
+            className="min-h-11 rounded-xl border-2 border-line-strong px-3 py-2"
           >
             {TRACKS.map(({ track, label }) => (
               <option key={track} value={track}>
@@ -166,7 +172,7 @@ function TracksForm({ profile }: { profile: Profile }) {
       ))}
       {choose.isSuccess && <p role="status">Parcours enregistré.</p>}
       {choose.isError && (
-        <p role="alert">
+        <p role="alert" className="text-sm font-bold text-danger-strong">
           {choose.error instanceof ApiError
             ? choose.error.message
             : "Le parcours n'a pas pu être enregistré."}
@@ -198,20 +204,20 @@ export function ProfilePage() {
 
   return (
     <section className="flex flex-col gap-4">
-      <h1 className="text-2xl font-bold">Mon profil</h1>
-      <nav aria-label="Sections du profil" className="flex flex-wrap gap-1 border-b border-line">
+      <PageHeader title="Mon profil" back={{ to: '/', label: 'Retour à l’accueil' }} />
+      <nav aria-label="Sections du profil" className="flex flex-wrap gap-2">
         {SECTIONS.map(({ id, path, label }) => (
           <Link
             key={id}
             to={path}
             aria-current={id === current ? 'page' : undefined}
-            className={`-mb-px flex min-h-11 items-center border-b-2 px-3 text-sm font-medium ${id === current ? 'border-brand text-brand' : 'border-transparent text-ink-muted hover:text-brand'}`}
+            className={`flex min-h-11 items-center rounded-full border-2 px-3.5 text-[0.9375rem] ${id === current ? 'border-brand bg-brand font-black text-on-brand' : 'border-line-strong bg-surface font-extrabold text-ink hover:border-brand'}`}
           >
             {label}
           </Link>
         ))}
       </nav>
-      {profile.isPending && <LoadingState label="Chargement du profil…" />}
+      {profile.isPending && <LoadingState label="Chargement du profil…" shape="rows" />}
       {profile.isError && (
         <ErrorState
           message="Impossible de charger le profil."

@@ -1,6 +1,7 @@
 import { EmptyState } from '../components/states/EmptyState'
 import { ErrorState } from '../components/states/ErrorState'
 import { LoadingState } from '../components/states/LoadingState'
+import { NotFoundState } from '../components/states/NotFoundState'
 import { Trophy } from '@phosphor-icons/react'
 import { Link, useParams } from 'react-router'
 import { useSubject } from '../api/content'
@@ -16,6 +17,8 @@ import {
 } from '../components/mastery'
 import { TRACKS } from '../components/trackLabels'
 import { practicePath } from '../practice/practicePath'
+import { PageHeader } from '../components/ui/PageHeader'
+import { heading } from '../components/ui/typography'
 
 const LEVEL_LABELS: Record<PathNotion['level'], string> = {
   BEGINNER: 'débutant',
@@ -37,12 +40,11 @@ export function LearningPathPage() {
 
   if (path.error instanceof ApiError && path.error.status === 404) {
     return (
-      <section className="flex flex-col gap-3">
-        <h1 className="text-2xl font-bold">Sujet introuvable</h1>
-        <Link to="/subjects" className="text-brand hover:underline">
-          Retour aux sujets
-        </Link>
-      </section>
+      <NotFoundState
+        title="Sujet introuvable"
+        text="Ce sujet n’existe pas, ou n’est pas encore publié."
+        back={{ to: '/subjects', label: 'Retour aux sujets' }}
+      />
     )
   }
 
@@ -52,11 +54,11 @@ export function LearningPathPage() {
 
   return (
     <section className="flex flex-col gap-4">
-      <Link to="/learn" className="text-sm text-brand hover:underline">
-        ← Apprendre
-      </Link>
-      <h1 className="text-2xl font-bold">Le cours de {subject.data?.title}</h1>
-      {path.isPending && <LoadingState label="Chargement du parcours…" />}
+      <PageHeader
+        back={{ to: '/learn', label: 'Retour à Apprendre' }}
+        title={`Le cours de ${subject.data?.title ?? '…'}`}
+      />
+      {path.isPending && <LoadingState label="Chargement du parcours…" shape="rows" />}
       {path.isError && !(path.error instanceof ApiError && path.error.status === 404) && (
         <ErrorState
           message="Impossible de charger le parcours."
@@ -72,7 +74,7 @@ export function LearningPathPage() {
       )}
       {path.isSuccess && domains.length > 0 && (
         <>
-          <div className="flex flex-col gap-2 rounded-xl bg-surface p-4 shadow-sm">
+          <div className="flex flex-col gap-2 rounded-2xl bg-surface p-4 shadow-relief">
             <p className="text-sm text-ink-muted">
               Parcours <strong>{track?.label}</strong> ·{' '}
               <Link to="/profile/subjects" className="text-brand underline">
@@ -122,9 +124,9 @@ function DomainSection({
   return (
     <section
       aria-labelledby={`domain-${domain.id}`}
-      className="flex flex-col gap-3 rounded-xl bg-surface p-4 shadow-sm"
+      className="flex flex-col gap-3 rounded-2xl bg-surface p-4 shadow-relief"
     >
-      <h2 id={`domain-${domain.id}`} className="text-lg font-semibold">
+      <h2 id={`domain-${domain.id}`} className={heading({ size: 'md' })}>
         {domain.title}
       </h2>
       <MasteryBar counts={domain.counts} label={domain.title} />

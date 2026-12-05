@@ -1,7 +1,7 @@
 import { ErrorState } from '../components/states/ErrorState'
 import { LoadingState } from '../components/states/LoadingState'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Link, useParams } from 'react-router'
+import { useParams } from 'react-router'
 import {
   useAnswerChallengeCard,
   useChallenge,
@@ -16,6 +16,9 @@ import { choiceOutcome, toggleChoice } from '../components/choices'
 import { Markdown } from '../components/Markdown'
 import { useCountdown } from '../components/useCountdown'
 import { button } from '../components/ui/button'
+import { heading, lead } from '../components/ui/typography'
+import { NotFoundState } from '../components/states/NotFoundState'
+import { PageHeader } from '../components/ui/PageHeader'
 
 const SECOND = 1000
 
@@ -28,17 +31,18 @@ export function ChallengePage() {
 
   if (challenge.error instanceof ApiError && challenge.error.status === 404) {
     return (
-      <section className="flex flex-col items-start gap-3">
-        <h1 className="text-2xl font-bold">Défi introuvable</h1>
-        <Link to="/groups" className="text-brand hover:underline">
-          Mes groupes
-        </Link>
-      </section>
+      <NotFoundState
+        title="Défi introuvable"
+        text="Ce défi n’existe plus, ou il est réservé aux membres de son groupe."
+        back={{ to: '/groups', label: 'Mes groupes' }}
+      />
     )
   }
   if (challenge.isError) {
     return (
       <ErrorState
+        layout="page"
+        heading="h1"
         message="Impossible de charger le défi."
         onRetry={() => void challenge.refetch()}
       />
@@ -50,11 +54,12 @@ export function ChallengePage() {
   const canPlay = summary.open && summary.myStatus !== 'FINISHED'
   return (
     <section className="flex flex-col gap-4">
-      <Link to={`/groups/${groupId}`} className="text-sm text-brand hover:underline">
-        ← {groupName}
-      </Link>
-      <h1 className="text-2xl font-bold">{summary.title}</h1>
-      <p className="text-ink-muted">
+      <PageHeader
+        back={{ to: `/groups/${groupId}`, label: groupName }}
+        eyebrow={`Défi · ${groupName}`}
+        title={summary.title}
+      />
+      <p className={`${lead()} text-ink-muted`}>
         {summary.cardCount} question{summary.cardCount > 1 ? 's' : ''}, {summary.secondsPerCard}{' '}
         secondes par carte. Une réponse hors délai compte comme fausse ; le chrono continue si tu
         quittes la page.
@@ -150,7 +155,7 @@ function ChallengeCardPlay({
   }
 
   return (
-    <article className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-5 shadow-sm">
+    <article className="flex flex-col gap-4 rounded-2xl bg-surface p-5 shadow-relief">
       <header className="flex items-center justify-between gap-2 text-sm">
         <span className="font-medium text-brand">
           Carte {card.position + 1} / {cardCount}
@@ -195,7 +200,11 @@ function ChallengeCardPlay({
           </button>
         )}
       </form>
-      {answer.isError && <p role="alert">La réponse n’a pas pu être envoyée.</p>}
+      {answer.isError && (
+        <p role="alert" className="text-sm font-bold text-danger-strong">
+          La réponse n’a pas pu être envoyée.
+        </p>
+      )}
       {timeUp && (
         <NextStep message="Temps écoulé : cette carte compte comme fausse." onNext={onNext} />
       )}
@@ -246,7 +255,7 @@ function Results({ challenge }: { challenge: Challenge }) {
   const { summary, standings, visibility } = challenge
   return (
     <section aria-labelledby="results-title" className="flex flex-col gap-2">
-      <h2 id="results-title" className="text-lg font-semibold">
+      <h2 id="results-title" className={heading({ size: 'md' })}>
         Résultats
       </h2>
       {summary.myScore != null && (
