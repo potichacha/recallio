@@ -10,6 +10,7 @@ import { LoadingState } from '../components/states/LoadingState'
 import { button } from '../components/ui/button'
 import { DoorBanner } from '../components/ui/DoorBanner'
 import {
+  DEFAULT_GUESTS_ALLOWED,
   DEFAULT_HOST_PLAYS,
   DEFAULT_QUESTION_COUNT,
   DEFAULT_QUESTION_SECONDS,
@@ -103,6 +104,7 @@ export function NewCodeGamePage() {
     questionCount: remembered.questionCount ?? DEFAULT_QUESTION_COUNT,
     questionSeconds: remembered.questionSeconds ?? DEFAULT_QUESTION_SECONDS,
     hostPlays: remembered.hostPlays ?? DEFAULT_HOST_PLAYS,
+    guestsAllowed: remembered.guestsAllowed ?? DEFAULT_GUESTS_ALLOWED,
   }
 
   const create = (event: FormEvent) => {

@@ -99,7 +99,9 @@ const REPORT = {
         ? feature(name, 3, 75)
         : name === 'REMINDERS'
           ? feature(name, 1, 25, false)
-          : feature(name, 0, 0, !UNDATED.includes(name)),
+          : name === 'GUEST_PLAY'
+            ? feature(name, 7, null)
+            : feature(name, 0, 0, !UNDATED.includes(name)),
     ),
   },
 }
@@ -261,6 +263,8 @@ describe('BetaPage', () => {
     expect(items[0]).toBe('Révision3 comptes · 75 %')
     expect(items).toContain('Rappels · à ce jour1 compte · 25 %')
     expect(items).toContain('Examen blanc0 compte · 0 %')
+    // Des places prises sans compte (ADR 0082) : ni « comptes », ni part des comptes actifs.
+    expect(items).toContain('Invité d’une partie à code (sans compte)7 places sans compte')
     expect(items.filter((item) => item?.includes('à ce jour'))).toHaveLength(6)
     expect(items.join(' ')).not.toMatch(/undefined|[A-Z]{2,}_/)
     expect(screen.getByText(/La part des 4 comptes actifs/)).toBeInTheDocument()

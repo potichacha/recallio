@@ -8,6 +8,21 @@ const SIZES = {
   xl: 'size-[3.75rem] text-[1.375rem]',
 }
 
+/**
+ * La marque d'un joueur sans compte (ADR 0082), discrète, à côté de son nom : l'hôte sait qui entre dans sa salle, et
+ * chacun sait qu'un pseudo n'est pas un compte.
+ */
+export function GuestMark({
+  guest,
+  className = 'text-ink-muted',
+}: {
+  guest: boolean
+  className?: string
+}) {
+  if (!guest) return null
+  return <span className={`shrink-0 text-xs font-bold ${className}`}>invité</span>
+}
+
 /** La pastille d'un joueur : son initiale sur sa couleur. Décorative : son nom est écrit à côté. */
 export function PlayerAvatar({
   name,

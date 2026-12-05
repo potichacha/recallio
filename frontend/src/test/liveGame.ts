@@ -41,7 +41,15 @@ export const livePlayer = (
   userId: string,
   displayName: string,
   overrides: Record<string, unknown> = {},
-) => ({ userId, displayName, color: 'VIOLET', host: false, answered: false, ...overrides })
+) => ({
+  userId,
+  displayName,
+  color: 'VIOLET',
+  host: false,
+  answered: false,
+  guest: false,
+  ...overrides,
+})
 
 export const liveStanding = (
   rank: number,
@@ -61,6 +69,7 @@ export const liveStanding = (
   lastAnswerMs: null,
   previousRank: null,
   averageAnswerMs: null,
+  guest: false,
   ...overrides,
 })
 
@@ -88,7 +97,7 @@ export const codeGame = (overrides: Record<string, unknown> = {}) => ({
   createdAt: '2026-12-02T18:00:00Z',
   status: 'LOBBY',
   code: '483921',
-  settings: { questionCount: 10, questionSeconds: 20, hostPlays: true },
+  settings: { questionCount: 10, questionSeconds: 20, hostPlays: true, guestsAllowed: true },
   players: [livePlayer('u1', 'Alice', { host: true })],
   round: null,
   standings: [],

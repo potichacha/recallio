@@ -19,6 +19,9 @@ const VISITOR_PAGES = [
   '/confidentialite',
   // Le lien d'invitation d'un ami, ouvert sans compte et sans lien (ADR 0081).
   '/friends/invite',
+  // Jouer sans compte (ADR 0082) : rejoindre une partie par son code, et l'adresse d'une partie où l'on n'a pas de place.
+  '/play/join',
+  '/live/00000000-0000-7000-8000-000000000000',
   '/une-adresse-qui-n-existe-pas',
 ]
 

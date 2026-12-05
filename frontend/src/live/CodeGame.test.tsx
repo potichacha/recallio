@@ -39,7 +39,7 @@ const asPlayer = (overrides: Record<string, unknown> = {}) =>
 const asPresenter = (overrides: Record<string, unknown> = {}) =>
   codeGame({
     code: null,
-    settings: { questionCount: 10, questionSeconds: 20, hostPlays: false },
+    settings: { questionCount: 10, questionSeconds: 20, hostPlays: false, guestsAllowed: true },
     players: [ines(), lina()],
     ...overrides,
   })
@@ -132,6 +132,7 @@ describe('a code game (ADR 0080)', () => {
         questionCount: 10,
         questionSeconds: 30,
         hostPlays: true,
+        guestsAllowed: true,
       })
       expect(await updates[1].json()).toMatchObject({ subjects: ['java', 'go'] })
 
@@ -546,7 +547,12 @@ describe('a code game (ADR 0080)', () => {
       ;(await lastSocket()).receive(
         finished({
           hostId: 'u1',
-          settings: { questionCount: 10, questionSeconds: 20, hostPlays: false },
+          settings: {
+            questionCount: 10,
+            questionSeconds: 20,
+            hostPlays: false,
+            guestsAllowed: true,
+          },
           standings: [liveStanding(1, 'u2', 'Inès', 7180), liveStanding(2, 'u3', 'Lina', 5010)],
         }),
       )

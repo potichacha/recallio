@@ -16,7 +16,13 @@ import {
   validGameSettings,
 } from './codeGameSettings'
 
-const SETTINGS = { subjects: ['java'], questionCount: 10, questionSeconds: 20, hostPlays: true }
+const SETTINGS = {
+  subjects: ['java'],
+  questionCount: 10,
+  questionSeconds: 20,
+  hostPlays: true,
+  guestsAllowed: true,
+}
 
 describe('the settings of a code game (ADR 0080)', () => {
   beforeEach(() => localStorage.clear())
@@ -45,8 +51,9 @@ describe('the settings of a code game (ADR 0080)', () => {
   })
 
   it('remembers the last settings, and forgets a value the screen does not offer', () => {
-    saveGameSettings({ ...SETTINGS, questionCount: 15, hostPlays: false })
-    expect(loadGameSettings()).toEqual({ ...SETTINGS, questionCount: 15, hostPlays: false })
+    const last = { ...SETTINGS, questionCount: 15, hostPlays: false, guestsAllowed: false }
+    saveGameSettings(last)
+    expect(loadGameSettings()).toEqual(last)
 
     localStorage.setItem('recallio.code-game', JSON.stringify({ questionCount: 500, subjects: 3 }))
     expect(loadGameSettings()).toEqual({})

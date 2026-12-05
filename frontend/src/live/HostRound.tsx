@@ -5,7 +5,7 @@ import { eyebrow, heading } from '../components/ui/typography'
 import { letterOf, liveChoices, tileOf } from './liveChoices'
 import { LiveStage, NextCountdown, StageHeader, StandingRows, TimerRing } from './liveParts'
 import { playersOutOf } from './liveText'
-import { PlayerAvatar } from './PlayerAvatar'
+import { GuestMark, PlayerAvatar } from './PlayerAvatar'
 import { SkipToAnswer } from './PlayerRound'
 
 const SECOND = 1000
@@ -144,7 +144,10 @@ export function HostRound({
                       className="flex items-center gap-3 py-2 text-[1.0625rem] font-extrabold"
                     >
                       <PlayerAvatar name={player.displayName} color={player.color} />
-                      <span className="min-w-0 flex-1 truncate">{player.displayName}</span>
+                      <span className="flex min-w-0 flex-1 items-baseline gap-1.5">
+                        <span className="truncate">{player.displayName}</span>
+                        <GuestMark guest={player.guest} />
+                      </span>
                       {player.answered ? (
                         <>
                           <CheckCircle weight="fill" aria-hidden className="size-6 text-success" />

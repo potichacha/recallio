@@ -57,13 +57,20 @@ describe('PlayPage', () => {
     )
   })
 
-  it('asks a visitor to sign in before joining, and brings them back with their code', async () => {
-    stubApi({ '/api/v1/subjects': { body: TEST_SUBJECTS } })
+  it('lets a visitor join without an account (ADR 0082), or sign in and come back with their code', async () => {
+    stubApi({
+      '/api/v1/subjects': { body: TEST_SUBJECTS },
+      'POST /api/v1/code-games/lookups': {
+        body: { hostName: 'Lina', subjects: ['java'], playerCount: 1 },
+      },
+    })
     const session = fakeSession()
     renderAt('/play/join?code=483921', session)
 
     const main = await screen.findByRole('main')
-    await userEvent.click(await within(main).findByRole('button', { name: 'Se connecter' }))
+    expect(await within(main).findByLabelText('Le code à six chiffres')).toHaveValue('483 921')
+    expect(within(main).queryByText('Connexion requise')).not.toBeInTheDocument()
+    await userEvent.click(within(main).getByRole('button', { name: 'J’ai un compte' }))
     expect(session.login).toHaveBeenCalledWith('/play/join?code=483921')
   })
 
